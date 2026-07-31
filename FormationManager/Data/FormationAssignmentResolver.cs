@@ -248,17 +248,8 @@ namespace FormationManager.Data
                 return false;
 
             if (settings.UsePartyManagerRoleDefaults)
-            {
-                return IsValidConfiguredFormation(settings.LightInfantryFormation) ||
-                       IsValidConfiguredFormation(settings.ShieldInfantryFormation) ||
-                       IsValidConfiguredFormation(settings.ShockInfantryFormation) ||
-                       IsValidConfiguredFormation(settings.PikeInfantryFormation) ||
-                       IsValidConfiguredFormation(settings.SkirmisherFormation) ||
-                       IsValidConfiguredFormation(settings.FootArcherFormation) ||
-                       IsValidConfiguredFormation(settings.CrossbowmanFormation) ||
-                       IsValidConfiguredFormation(settings.MeleeCavalryRoleFormation) ||
-                       IsValidConfiguredFormation(settings.HorseArcherRoleFormation);
-            }
+                return TroopRoleCatalog.All.Any(role =>
+                    IsValidConfiguredFormation(TroopRoleCatalog.GetConfiguredFormation(role, settings)));
 
             return IsValidConfiguredFormation(settings.InfantryFormation) ||
                    IsValidConfiguredFormation(settings.ArcherFormation) ||
@@ -320,31 +311,7 @@ namespace FormationManager.Data
         }
 
         private static int GetRoleFormation(TroopRole role, Settings settings)
-        {
-            switch (role)
-            {
-                case TroopRole.LightInfantry:
-                    return settings.LightInfantryFormation;
-                case TroopRole.ShieldInfantry:
-                    return settings.ShieldInfantryFormation;
-                case TroopRole.ShockInfantry:
-                    return settings.ShockInfantryFormation;
-                case TroopRole.Skirmisher:
-                    return settings.SkirmisherFormation;
-                case TroopRole.FootArcher:
-                    return settings.FootArcherFormation;
-                case TroopRole.Crossbowman:
-                    return settings.CrossbowmanFormation;
-                case TroopRole.MeleeCavalry:
-                    return settings.MeleeCavalryRoleFormation;
-                case TroopRole.HorseArcher:
-                    return settings.HorseArcherRoleFormation;
-                case TroopRole.PikeInfantry:
-                    return settings.PikeInfantryFormation;
-                default:
-                    return settings.InfantryFormation;
-            }
-        }
+            => TroopRoleCatalog.GetConfiguredFormation(role, settings);
 
         private static int GetNativeClassFormation(FormationClass formationClass, Settings? settings)
         {

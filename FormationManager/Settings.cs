@@ -92,6 +92,16 @@ namespace FormationManager
         public int SkirmisherFormation { get; set; } = 1;
 
         [SettingPropertyInteger(
+            "Spear Infantry Formation",
+            1, 8,
+            "0",
+            RequireRestart = false,
+            HintText = "Default slot for foot troops carrying a shield and a melee spear.",
+            Order = 6)]
+        [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
+        public int SpearInfantryFormation { get; set; } = 1;
+
+        [SettingPropertyInteger(
             "Foot Archer Formation",
             1, 8,
             "0",
@@ -130,6 +140,16 @@ namespace FormationManager
             Order = 10)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
         public int HorseArcherRoleFormation { get; set; } = 4;
+
+        [SettingPropertyInteger(
+            "Mounted Skirmisher Formation",
+            1, 8,
+            "0",
+            RequireRestart = false,
+            HintText = "Default slot for mounted troops whose primary ranged weapon is thrown.",
+            Order = 11)]
+        [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
+        public int MountedSkirmisherFormation { get; set; } = 3;
 
         [SettingPropertyBool(
             "Enable Mid-Battle Reassignment",

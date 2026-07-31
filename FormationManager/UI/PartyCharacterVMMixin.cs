@@ -23,12 +23,7 @@ namespace FormationManager.UI
     internal sealed class PartyCharacterVMMixin : BaseViewModelMixin<PartyCharacterVM>
     {
         private static readonly string[] Labels = { "—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII" };
-        private static readonly TroopRole[] RolePlanRoles =
-        {
-            TroopRole.LightInfantry, TroopRole.ShieldInfantry, TroopRole.ShockInfantry,
-            TroopRole.PikeInfantry, TroopRole.Skirmisher, TroopRole.FootArcher,
-            TroopRole.Crossbowman, TroopRole.MeleeCavalry, TroopRole.HorseArcher
-        };
+        private static readonly TroopRole[] RolePlanRoles = TroopRoleCatalog.All;
         private static readonly ConditionalWeakTable<PartyCharacterVM, PartyCharacterVMMixin> Instances = new();
         private static readonly List<WeakReference<PartyCharacterVMMixin>> ActiveMixins = new();
         private static WeakReference<PartyCharacterVMMixin>? LastSelectedMixin;
@@ -132,6 +127,8 @@ namespace FormationManager.UI
         [DataSourceProperty] public bool IsPikeInfantryRoleFormation6Selected => IsRoleFormationMarked(TroopRole.PikeInfantry, 5);
         [DataSourceProperty] public bool IsPikeInfantryRoleFormation7Selected => IsRoleFormationMarked(TroopRole.PikeInfantry, 6);
         [DataSourceProperty] public bool IsPikeInfantryRoleFormation8Selected => IsRoleFormationMarked(TroopRole.PikeInfantry, 7);
+        [DataSourceProperty] public string SpearInfantryRoleSplitLabel => GetRoleSplitLabel(TroopRole.SpearInfantry);
+        [DataSourceProperty] public bool IsSpearInfantryRoleGridVisible => IsRoleGridVisible(TroopRole.SpearInfantry);
         [DataSourceProperty] public string SkirmisherRoleSplitLabel => GetRoleSplitLabel(TroopRole.Skirmisher);
         [DataSourceProperty] public bool IsSkirmisherRoleGridVisible => IsRoleGridVisible(TroopRole.Skirmisher);
         [DataSourceProperty] public bool IsSkirmisherRoleFormation1Selected => IsRoleFormationMarked(TroopRole.Skirmisher, 0);
@@ -182,6 +179,8 @@ namespace FormationManager.UI
         [DataSourceProperty] public bool IsHorseArcherRoleFormation6Selected => IsRoleFormationMarked(TroopRole.HorseArcher, 5);
         [DataSourceProperty] public bool IsHorseArcherRoleFormation7Selected => IsRoleFormationMarked(TroopRole.HorseArcher, 6);
         [DataSourceProperty] public bool IsHorseArcherRoleFormation8Selected => IsRoleFormationMarked(TroopRole.HorseArcher, 7);
+        [DataSourceProperty] public string MountedSkirmisherRoleSplitLabel => GetRoleSplitLabel(TroopRole.MountedSkirmisher);
+        [DataSourceProperty] public bool IsMountedSkirmisherRoleGridVisible => IsRoleGridVisible(TroopRole.MountedSkirmisher);
         [DataSourceProperty] public string LightInfantryRoleFormation1Label => GetRoleFormationLabel(TroopRole.LightInfantry, 0);
         [DataSourceProperty] public string LightInfantryRoleFormation2Label => GetRoleFormationLabel(TroopRole.LightInfantry, 1);
         [DataSourceProperty] public string LightInfantryRoleFormation3Label => GetRoleFormationLabel(TroopRole.LightInfantry, 2);
@@ -359,10 +358,12 @@ namespace FormationManager.UI
         [DataSourceMethod] public void ExecuteCycleShockInfantryRoleSplit() => CycleRoleSplit(TroopRole.ShockInfantry);
         [DataSourceMethod] public void ExecuteCyclePikeInfantryRoleSplit() => CycleRoleSplit(TroopRole.PikeInfantry);
         [DataSourceMethod] public void ExecuteCycleSkirmisherRoleSplit() => CycleRoleSplit(TroopRole.Skirmisher);
+        [DataSourceMethod] public void ExecuteCycleSpearInfantryRoleSplit() => CycleRoleSplit(TroopRole.SpearInfantry);
         [DataSourceMethod] public void ExecuteCycleFootArcherRoleSplit() => CycleRoleSplit(TroopRole.FootArcher);
         [DataSourceMethod] public void ExecuteCycleCrossbowmanRoleSplit() => CycleRoleSplit(TroopRole.Crossbowman);
         [DataSourceMethod] public void ExecuteCycleMeleeCavalryRoleSplit() => CycleRoleSplit(TroopRole.MeleeCavalry);
         [DataSourceMethod] public void ExecuteCycleHorseArcherRoleSplit() => CycleRoleSplit(TroopRole.HorseArcher);
+        [DataSourceMethod] public void ExecuteCycleMountedSkirmisherRoleSplit() => CycleRoleSplit(TroopRole.MountedSkirmisher);
         [DataSourceMethod] public void ExecuteToggleLightInfantryRoleFormation1() => ToggleRoleFormation(TroopRole.LightInfantry, 0);
         [DataSourceMethod] public void ExecuteToggleLightInfantryRoleFormation2() => ToggleRoleFormation(TroopRole.LightInfantry, 1);
         [DataSourceMethod] public void ExecuteToggleLightInfantryRoleFormation3() => ToggleRoleFormation(TroopRole.LightInfantry, 2);
@@ -395,6 +396,7 @@ namespace FormationManager.UI
         [DataSourceMethod] public void ExecuteTogglePikeInfantryRoleFormation6() => ToggleRoleFormation(TroopRole.PikeInfantry, 5);
         [DataSourceMethod] public void ExecuteTogglePikeInfantryRoleFormation7() => ToggleRoleFormation(TroopRole.PikeInfantry, 6);
         [DataSourceMethod] public void ExecuteTogglePikeInfantryRoleFormation8() => ToggleRoleFormation(TroopRole.PikeInfantry, 7);
+        [DataSourceMethod] public void ExecuteToggleSpearInfantryRoleFormation1() => ToggleRoleFormation(TroopRole.SpearInfantry, 0);
         [DataSourceMethod] public void ExecuteToggleSkirmisherRoleFormation1() => ToggleRoleFormation(TroopRole.Skirmisher, 0);
         [DataSourceMethod] public void ExecuteToggleSkirmisherRoleFormation2() => ToggleRoleFormation(TroopRole.Skirmisher, 1);
         [DataSourceMethod] public void ExecuteToggleSkirmisherRoleFormation3() => ToggleRoleFormation(TroopRole.Skirmisher, 2);
@@ -435,6 +437,7 @@ namespace FormationManager.UI
         [DataSourceMethod] public void ExecuteToggleHorseArcherRoleFormation6() => ToggleRoleFormation(TroopRole.HorseArcher, 5);
         [DataSourceMethod] public void ExecuteToggleHorseArcherRoleFormation7() => ToggleRoleFormation(TroopRole.HorseArcher, 6);
         [DataSourceMethod] public void ExecuteToggleHorseArcherRoleFormation8() => ToggleRoleFormation(TroopRole.HorseArcher, 7);
+        [DataSourceMethod] public void ExecuteToggleMountedSkirmisherRoleFormation1() => ToggleRoleFormation(TroopRole.MountedSkirmisher, 0);
         [DataSourceMethod] public void ExecuteSaveRolePlan() => SaveRolePlan();
         [DataSourceMethod] public void ExecuteClearRolePlan() => ClearRolePlan();
         [DataSourceMethod] public void ExecuteRestoreRolePlan() => RestoreRolePlan();
@@ -559,14 +562,15 @@ namespace FormationManager.UI
             OnPropertyChanged(nameof(HasUnsavedRolePlanChanges));
             OnPropertyChanged(nameof(HasRolePlan));
             OnPropertyChanged(nameof(CanRestoreRolePlan));
-            foreach (string role in new[] { "LightInfantry", "ShieldInfantry", "ShockInfantry", "PikeInfantry", "Skirmisher", "FootArcher", "Crossbowman", "MeleeCavalry", "HorseArcher" })
+            foreach (TroopRole role in TroopRoleCatalog.All)
             {
-                OnPropertyChanged($"{role}RoleSplitLabel");
-                OnPropertyChanged($"Is{role}RoleGridVisible");
+                string roleName = role.ToString();
+                OnPropertyChanged($"{roleName}RoleSplitLabel");
+                OnPropertyChanged($"Is{roleName}RoleGridVisible");
                 for (int formation = 1; formation <= 8; formation++)
                 {
-                    OnPropertyChanged($"{role}RoleFormation{formation}Label");
-                    OnPropertyChanged($"Is{role}RoleFormation{formation}Selected");
+                    OnPropertyChanged($"{roleName}RoleFormation{formation}Label");
+                    OnPropertyChanged($"Is{roleName}RoleFormation{formation}Selected");
                 }
             }
         }

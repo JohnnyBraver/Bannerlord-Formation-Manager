@@ -242,18 +242,7 @@ namespace FormationManager.Patches
             if (settings == null || !settings.UsePartyManagerRoleDefaults)
                 return MapToDeploymentClass(character.DefaultFormationClass);
 
-            switch (TroopRoleClassifier.Classify(character))
-            {
-                case TroopRole.FootArcher:
-                case TroopRole.Crossbowman:
-                    return DeploymentFormationClass.Ranged;
-                case TroopRole.MeleeCavalry:
-                    return DeploymentFormationClass.Cavalry;
-                case TroopRole.HorseArcher:
-                    return DeploymentFormationClass.HorseArcher;
-                default:
-                    return DeploymentFormationClass.Infantry;
-            }
+            return TroopRoleCatalog.GetDeploymentClass(TroopRoleClassifier.Classify(character));
         }
 
         public static DeploymentFormationClass MapToDeploymentClass(Agent agent)
@@ -265,18 +254,7 @@ namespace FormationManager.Patches
             if (settings == null || !settings.UsePartyManagerRoleDefaults || !settings.UseSpawnedEquipmentClassification)
                 return MapToDeploymentClass(agent.Character?.DefaultFormationClass ?? FormationClass.Infantry);
 
-            switch (TroopRoleClassifier.Classify(agent))
-            {
-                case TroopRole.FootArcher:
-                case TroopRole.Crossbowman:
-                    return DeploymentFormationClass.Ranged;
-                case TroopRole.MeleeCavalry:
-                    return DeploymentFormationClass.Cavalry;
-                case TroopRole.HorseArcher:
-                    return DeploymentFormationClass.HorseArcher;
-                default:
-                    return DeploymentFormationClass.Infantry;
-            }
+            return TroopRoleCatalog.GetDeploymentClass(TroopRoleClassifier.Classify(agent));
         }
     }
 
