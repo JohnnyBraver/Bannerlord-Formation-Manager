@@ -14,7 +14,7 @@ namespace FormationManager.Patches
 
         public override void OnMissionTick(float dt)
         {
-            if (!MissionGuards.IsCurrentMissionSupported())
+            if (!MissionGuards.IsCurrentBattleMission())
                 return;
 
             var settings = Settings.Instance;
@@ -31,7 +31,7 @@ namespace FormationManager.Patches
 
         public override void OnAgentDismount(Agent agent)
         {
-            if (!MissionGuards.IsCurrentMissionSupported())
+            if (!MissionGuards.IsCurrentBattleMission())
                 return;
 
             ReassignAgent(agent, "dismount");
@@ -39,7 +39,7 @@ namespace FormationManager.Patches
 
         public override void OnAgentMount(Agent agent)
         {
-            if (!MissionGuards.IsCurrentMissionSupported())
+            if (!MissionGuards.IsCurrentBattleMission())
                 return;
 
             ReassignAgent(agent, "mount");

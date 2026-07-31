@@ -31,6 +31,19 @@ namespace FormationManager.Patches
             return IsSupportedRegularBattleMission(Mission.Current);
         }
 
+        /// <summary>
+        /// Mid-battle reassignment must not run while the native deployment UI is
+        /// still assigning agents. Moving an agent at that point can invalidate
+        /// the deployment selection, especially when the configured destination
+        /// formation is currently empty.
+        /// </summary>
+        public static bool IsCurrentBattleMission()
+        {
+            var mission = Mission.Current;
+            return IsSupportedRegularBattleMission(mission)
+                && mission!.Mode == MissionMode.Battle;
+        }
+
         private static bool IsBattleOrDeploymentStartup(MissionMode mode)
         {
             return mode == MissionMode.StartUp
