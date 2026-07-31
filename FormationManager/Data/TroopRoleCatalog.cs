@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TaleWorlds.Core;
 using TroopClassifier;
 
@@ -11,7 +12,7 @@ namespace FormationManager.Data
     /// </summary>
     internal static class TroopRoleCatalog
     {
-        public static readonly TroopRole[] All =
+        private static readonly TroopRole[] AllRoles =
         {
             TroopRole.LightInfantry,
             TroopRole.ShieldInfantry,
@@ -25,6 +26,8 @@ namespace FormationManager.Data
             TroopRole.HorseArcher,
             TroopRole.MountedSkirmisher
         };
+
+        public static IEnumerable<TroopRole> All => AllRoles;
 
         public static int GetConfiguredFormation(TroopRole role, Settings settings)
         {

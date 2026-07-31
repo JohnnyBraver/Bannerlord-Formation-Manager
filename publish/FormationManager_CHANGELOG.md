@@ -1,5 +1,14 @@
 # Changelog - Formation Manager
 
+## [Unreleased]
+
+### Added
+- **Troop Classifier v0.2.0 Roles**: Formation Manager now recognizes and exposes the Spear Infantry and Mounted Skirmisher roles introduced by the shared classifier.
+
+### Changed
+- **Centralized Role Integration**: Role lists, configured formation lookup, OOB card-family mapping, and role-plan refresh notifications now use one consumer-side role catalog.
+- **Deployment Reassignment Safety**: Mid-battle reassignment callbacks are ignored during deployment so empty target formations cannot cancel OOB selection.
+
 ## [v0.5.2] - 2026-07-17
 
 ### Added
