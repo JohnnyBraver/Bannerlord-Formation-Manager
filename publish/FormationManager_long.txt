@@ -1,20 +1,27 @@
 [size=4][b]Description[/b][/size]
-[size=3][color=#D4D4D8]Formation Manager lets you set persistent troop and role-based formation defaults, then fine-tune each battle in Bannerlord's Order of Battle screen. Your defaults organize the first layout without taking control away from you.[/color][/size]
+[color=#D4D4D8]Formation Manager is a utility mod that allows players to assign specific troop types to specific formations (1-8) directly in the party screen. The assignments are persistent and automatically applied when entering battles, preventing the game from auto-shuffling your troops.[/color]
 
 [size=4][b]Installation instructions[/b][/size]
-[size=3][color=#D4D4D8]1. Extract the downloaded archive into your Mount & Blade II Bannerlord game directory (specifically inside the Modules folder).
+[color=#D4D4D8]1. Extract the downloaded archive into your Mount & Blade II Bannerlord game directory (specifically inside the Modules folder).
 2. Ensure the "FormationManager" folder is present under Modules.
-3. Enable "Stop Shuffling, You Fools - Formation Manager" in the game launcher.[/color][/size]
+3. Enable "Stop Shuffling, You Fools - Formation Manager" in the game launcher.[/color]
 
 [size=4][b]Main features[/b][/size]
-[size=3][color=#D4D4D8]- Party Screen Badges: Assign troops to formation numbers (I-VIII) directly from the party screen.
-- Two-Formation Splits: Give a troop stack a second formation badge to split it evenly between two groups.
-- Troop Role Defaults: Configure slots for light infantry, shield infantry, shock, pike, skirmisher, spear infantry, archer, crossbow, cavalry, horse-archer, and mounted skirmisher roles. Role classification is supplied by the required Troop Classifier module.
-- Editable Order of Battle: Start from your defaults, then adjust formation types and native OOB weights for the current battle.
-- Persistent Assignments: Assignments are saved automatically per campaign main hero.[/color][/size]
+[color=#D4D4D8]- Assign a troop type to any of the eight formations from the party screen.
+- Set target counts and weights across multiple formations for each troop type.
+- Auto assign troops by the equipment they actually spawned with.
+- Optionally reassign troops to back line as they get dismounted, or run out of ammunition. [/color]
+[color=#D4D4D8]- Safe Disable: The mod does not affect saves and is safe to add or remove from existing games.[/color]
 
 [size=4][b]Requirements[/b][/size]
-[size=3][color=#D4D4D8]- Harmony
+
+[color=#D4D4D8]- Harmony
 - UIExtenderEx
 - MCM (Mod Configuration Menu)
-- Troop Classifier[/color][/size]
+- Troop Classifier
+
+[size=4][b]Compatibility[/b][/size]
+Works with War Sails, but currently does not affect naval combat.
+Developed on 1.4.5-7
+Reported by users to work as far back as 1.3.15
+Please post other versions or correct this range so i can offer multiple versions for compatibility[/color]

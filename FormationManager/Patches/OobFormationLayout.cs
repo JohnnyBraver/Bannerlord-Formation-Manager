@@ -73,8 +73,9 @@ namespace FormationManager.Patches
                     _agentFormationIndices[agent.Index] = formationIndex;
                     _formationCounts[formationIndex]++;
 
-                    int classIndex = (int)RefreshFormationPatch.MapToDeploymentClass(agent);
-                    if (classIndex >= 0 && classIndex < 7)
+                    var deploymentClass = RefreshFormationPatch.MapToDeploymentClass(agent);
+                    int classIndex = (int)deploymentClass;
+                    if (deploymentClass != DeploymentFormationClass.Unset && classIndex >= 0 && classIndex < 7)
                         _formationClassCounts[formationIndex, classIndex]++;
                 }
 
@@ -102,20 +103,22 @@ namespace FormationManager.Patches
                 allocatedCounts = FormationAssignmentResolver.GetAllocatedFormationCounts(character, troopCount, settings);
             }
 
-            DeploymentFormationClass deploymentClass = RefreshFormationPatch.MapToDeploymentClass(character);
-            foreach (var allocation in allocatedCounts)
-            {
-                _formationCounts[allocation.Key] += allocation.Value;
-                int classIndex = (int)deploymentClass;
-                if (classIndex >= 0 && classIndex < 7)
-                    _formationClassCounts[allocation.Key, classIndex] += allocation.Value;
-            }
-
             int agentOffset = 0;
             foreach (var allocation in allocatedCounts.OrderBy(pair => pair.Key))
             {
                 for (int i = 0; i < allocation.Value && agentOffset < agents.Count; i++)
-                    _agentFormationIndices[agents[agentOffset++].Index] = allocation.Key;
+                {
+                    Agent agent = agents[agentOffset++];
+                    _agentFormationIndices[agent.Index] = allocation.Key;
+                    _formationCounts[allocation.Key]++;
+
+                    // Placement follows the troop plan, but class metadata follows
+                    // each spawned agent's actual kit (when that setting is enabled).
+                    var deploymentClass = RefreshFormationPatch.MapToDeploymentClass(agent);
+                    int classIndex = (int)deploymentClass;
+                    if (deploymentClass != DeploymentFormationClass.Unset && classIndex >= 0 && classIndex < 7)
+                        _formationClassCounts[allocation.Key, classIndex]++;
+                }
             }
         }
 

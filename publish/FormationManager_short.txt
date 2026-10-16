@@ -1,1 +1,1 @@
-Take control of your battle formations. Define custom troop-to-formation assignments that persist across battles and campaigns.
+Set persistent troop and role formation defaults, plan multi-formation splits, and fine-tune deployments in Bannerlord's Order of Battle screen.

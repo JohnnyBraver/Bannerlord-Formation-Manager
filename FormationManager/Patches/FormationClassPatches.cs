@@ -174,7 +174,7 @@ namespace FormationManager.Patches
             var assignedClasses = team.ActiveAgents
                 .Where(agent => settings != null && TroopControlScope.ShouldManage(agent, settings) &&
                                 agent.Formation != null && agent.Formation.Index == formationIndex && agent.Character != null)
-                .Select(agent => MapToDeploymentClass(agent.Character))
+                .Select(agent => MapToDeploymentClass(agent))
                 .Where(deploymentClass => deploymentClass != DeploymentFormationClass.Unset)
                 .Distinct()
                 .ToHashSet();
@@ -251,7 +251,7 @@ namespace FormationManager.Patches
                 return DeploymentFormationClass.Unset;
 
             var settings = Settings.Instance;
-            if (settings == null || !settings.UsePartyManagerRoleDefaults || !settings.UseSpawnedEquipmentClassification)
+            if (settings == null || !settings.UseSpawnedEquipmentClassification)
                 return MapToDeploymentClass(agent.Character?.DefaultFormationClass ?? FormationClass.Infantry);
 
             return TroopRoleCatalog.GetDeploymentClass(TroopRoleClassifier.Classify(agent));

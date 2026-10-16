@@ -18,6 +18,54 @@ namespace FormationManager.Data
     /// <summary>Single source of truth for target-and-weight formation allocation.</summary>
     internal static class FormationPlanAllocator
     {
+        /// <summary>
+        /// Selects a reinforcement destination from the live same-troop formation
+        /// counts. Target deficits take priority; once filled, weights are treated
+        /// as desired proportions. Invalid entries are ignored deterministically.
+        /// </summary>
+        public static int SelectReinforcementFormationIndex(
+            IReadOnlyDictionary<int, int> targets,
+            IReadOnlyDictionary<int, int> weights,
+            IReadOnlyDictionary<int, int> currentCounts,
+            int fallbackIndex)
+        {
+            var validTargets = PositiveEntries(targets);
+            var validWeights = PositiveEntries(weights);
+
+            var largestDeficit = validTargets
+                .Select(pair => new
+                {
+                    FormationIndex = pair.Key,
+                    Deficit = pair.Value - (currentCounts.TryGetValue(pair.Key, out int count) ? Math.Max(0, count) : 0)
+                })
+                .Where(item => item.Deficit > 0)
+                .OrderByDescending(item => item.Deficit)
+                .ThenBy(item => item.FormationIndex)
+                .FirstOrDefault();
+            if (largestDeficit != null)
+                return largestDeficit.FormationIndex;
+
+            var proportions = validWeights.Count > 0 ? validWeights : validTargets;
+            if (proportions.Count == 0)
+                return fallbackIndex;
+
+            int selectedFormation = -1;
+            int selectedCount = 0;
+            int selectedWeight = 1;
+            foreach (var pair in proportions.OrderBy(pair => pair.Key))
+            {
+                int count = currentCounts.TryGetValue(pair.Key, out int current) ? Math.Max(0, current) : 0;
+                if (selectedFormation < 0 || (long)count * selectedWeight < (long)selectedCount * pair.Value)
+                {
+                    selectedFormation = pair.Key;
+                    selectedCount = count;
+                    selectedWeight = pair.Value;
+                }
+            }
+
+            return selectedFormation >= 0 ? selectedFormation : fallbackIndex;
+        }
+
         public static Dictionary<int, int> AllocateEvenly(
             IEnumerable<int> formationIndices,
             int troopCount,

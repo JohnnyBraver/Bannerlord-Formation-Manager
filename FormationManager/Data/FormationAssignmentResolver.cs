@@ -8,7 +8,7 @@ using TroopClassifier;
 namespace FormationManager.Data
 {
     /// <summary>
-    /// Resolves a troop's persistent explicit assignment, role default, or native
+    /// Resolves a troop's advanced plan, persistent explicit assignment, role default, or native
     /// formation default in that order. Explicit assignments may contain two slots
     /// so one roster stack can be split evenly before the player fine-tunes it in OOB.
     /// </summary>
@@ -28,7 +28,8 @@ namespace FormationManager.Data
             if (character == null)
                 return Array.Empty<int>();
 
-            if (AdvancedPlansEnabled(settings) && FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out var deploymentPlan))
+            var source = GetAssignmentSource(character, settings, out var deploymentPlan, out var explicitAssignments, out var roleAssignments);
+            if (source == FormationAssignmentSource.AdvancedPerTroop)
             {
                 if (deploymentPlan!.Mode == TroopDeploymentPlanMode.Even)
                     return deploymentPlan.FormationIndices.ToArray();
@@ -41,12 +42,10 @@ namespace FormationManager.Data
                     .ToArray();
             }
 
-            int[] explicitAssignments = FormationAssignmentStore.GetAssignments(character.StringId);
-            if (explicitAssignments.Length > 0)
+            if (source == FormationAssignmentSource.PerTroop)
                 return explicitAssignments;
 
-            int[] roleAssignments = FormationAssignmentStore.GetRoleAssignments(TroopRoleClassifier.Classify(character));
-            if (roleAssignments.Length > 0)
+            if (source == FormationAssignmentSource.Role)
                 return roleAssignments;
 
             return Array.Empty<int>();
@@ -69,6 +68,18 @@ namespace FormationManager.Data
 
         public static int ResolveFormationIndex(Agent? agent, BasicCharacterObject character, Settings? settings)
         {
+            var source = GetAssignmentSource(character, settings, out var deploymentPlan, out _, out _);
+            if (source == FormationAssignmentSource.AdvancedPerTroop && deploymentPlan!.Mode == TroopDeploymentPlanMode.Custom)
+            {
+                GetCustomPlanEntries(deploymentPlan, out var targets, out var weights);
+                var currentCounts = GetCurrentTroopFormationCounts(agent, character);
+                return FormationPlanAllocator.SelectReinforcementFormationIndex(
+                    targets,
+                    weights,
+                    currentCounts,
+                    GetDefaultFormationIndex(agent, character, settings));
+            }
+
             if (TryGetEvenSplitTargets(character, out int[] evenTargets, settings))
             {
                 if (agent == null)
@@ -76,14 +87,6 @@ namespace FormationManager.Data
 
                 int evenAgentIndex = agent.Index == int.MinValue ? 0 : Math.Abs(agent.Index);
                 return evenTargets[evenAgentIndex % evenTargets.Length];
-            }
-
-            if (AdvancedPlansEnabled(settings) && FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out var customPlan) &&
-                customPlan!.Mode == TroopDeploymentPlanMode.Custom)
-            {
-                // The OOB plan applies exact custom counts once the deployment agents
-                // exist. Reinforcements without that roster context use the role default.
-                return GetDefaultFormationIndex(agent, character, settings);
             }
 
             int[] formationIndices = GetActivePlanFormationIndices(character, settings);
@@ -128,22 +131,32 @@ namespace FormationManager.Data
             if (character == null)
                 return false;
 
-            if (AdvancedPlansEnabled(settings) && FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out var deploymentPlan) &&
-                deploymentPlan!.Mode == TroopDeploymentPlanMode.Even)
+            var source = GetAssignmentSource(character, settings, out var deploymentPlan, out var legacyAssignments, out var roleAssignments);
+            if (source == FormationAssignmentSource.AdvancedPerTroop)
             {
-                formationIndices = deploymentPlan.FormationIndices.ToArray();
-                return formationIndices.Length >= 2;
+                if (deploymentPlan!.Mode == TroopDeploymentPlanMode.Even)
+                {
+                    formationIndices = deploymentPlan.FormationIndices.ToArray();
+                    return formationIndices.Length >= 2;
+                }
+
+                // A custom advanced troop plan outranks all legacy and role splits.
+                return false;
             }
 
-            int[] legacyAssignments = FormationAssignmentStore.GetAssignments(character.StringId);
-            if (legacyAssignments.Length >= 2)
+            if (source == FormationAssignmentSource.PerTroop)
             {
-                formationIndices = legacyAssignments;
-                return true;
+                if (legacyAssignments.Length >= 2)
+                {
+                    formationIndices = legacyAssignments;
+                    return true;
+                }
+
+                // A single explicit troop assignment also suppresses lower-priority role splits.
+                return false;
             }
 
-            int[] roleAssignments = FormationAssignmentStore.GetRoleAssignments(TroopRoleClassifier.Classify(character));
-            if (roleAssignments.Length < 2)
+            if (source != FormationAssignmentSource.Role || roleAssignments.Length < 2)
                 return false;
 
             formationIndices = roleAssignments;
@@ -189,13 +202,8 @@ namespace FormationManager.Data
             if (character == null || troopCount <= 0)
                 return allocation;
 
-            if (TryGetEvenSplitTargets(character, out int[] evenTargets, settings))
-            {
-                return FormationPlanAllocator.AllocateEvenly(evenTargets, troopCount, remainderStrategy);
-            }
-
-            if (AdvancedPlansEnabled(settings) && FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out var deploymentPlan) &&
-                deploymentPlan!.Mode == TroopDeploymentPlanMode.Custom)
+            var source = GetAssignmentSource(character, settings, out var deploymentPlan, out var explicitAssignments, out _);
+            if (source == FormationAssignmentSource.AdvancedPerTroop && deploymentPlan!.Mode == TroopDeploymentPlanMode.Custom)
             {
                 return FormationPlanAllocator.AllocateCustom(
                     deploymentPlan,
@@ -205,8 +213,12 @@ namespace FormationManager.Data
                     remainderStrategy);
             }
 
-            int[] explicitAssignments = FormationAssignmentStore.GetAssignments(character.StringId);
-            if (explicitAssignments.Length == 1)
+            if (TryGetEvenSplitTargets(character, out int[] evenTargets, settings))
+            {
+                return FormationPlanAllocator.AllocateEvenly(evenTargets, troopCount, remainderStrategy);
+            }
+
+            if (source == FormationAssignmentSource.PerTroop && explicitAssignments.Length == 1)
             {
                 allocation[explicitAssignments[0]] = troopCount;
                 return allocation;
@@ -241,6 +253,60 @@ namespace FormationManager.Data
 
         private static bool AdvancedPlansEnabled(Settings? settings)
             => settings?.ShowAdvancedFormationEditor ?? Settings.Instance?.ShowAdvancedFormationEditor ?? true;
+
+        private static FormationAssignmentSource GetAssignmentSource(
+            BasicCharacterObject character,
+            Settings? settings,
+            out TroopDeploymentPlan? deploymentPlan,
+            out int[] explicitAssignments,
+            out int[] roleAssignments)
+        {
+            deploymentPlan = null;
+            if (AdvancedPlansEnabled(settings))
+                FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out deploymentPlan);
+
+            explicitAssignments = FormationAssignmentStore.GetAssignments(character.StringId);
+            bool hasHigherPrioritySource = deploymentPlan != null || explicitAssignments.Length > 0;
+            roleAssignments = hasHigherPrioritySource
+                ? Array.Empty<int>()
+                : FormationAssignmentStore.GetRoleAssignments(TroopRoleClassifier.Classify(character));
+            return FormationAssignmentPrecedence.Select(deploymentPlan != null, explicitAssignments.Length > 0, roleAssignments.Length > 0);
+        }
+
+        private static void GetCustomPlanEntries(
+            TroopDeploymentPlan plan,
+            out Dictionary<int, int> targets,
+            out Dictionary<int, int> weights)
+        {
+            targets = plan.FormationTargets
+                .Where(pair => FormationPlanNormalizer.IsValidFormationIndex(pair.Key) && pair.Value > 0)
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+            weights = plan.FormationWeights
+                .Where(pair => FormationPlanNormalizer.IsValidFormationIndex(pair.Key) && pair.Value > 0)
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+        }
+
+        private static Dictionary<int, int> GetCurrentTroopFormationCounts(Agent? reinforcement, BasicCharacterObject character)
+        {
+            var counts = new Dictionary<int, int>();
+            var team = reinforcement?.Team;
+            if (team == null || character == null)
+                return counts;
+
+            foreach (Agent activeAgent in team.ActiveAgents)
+            {
+                if ((ReferenceEquals(activeAgent, reinforcement) || (reinforcement != null && activeAgent.Index == reinforcement.Index)) ||
+                    activeAgent.Character == null ||
+                    !string.Equals(activeAgent.Character.StringId, character.StringId, StringComparison.Ordinal) ||
+                    activeAgent.Formation == null || !FormationPlanNormalizer.IsValidFormationIndex(activeAgent.Formation.Index))
+                    continue;
+
+                int index = activeAgent.Formation.Index;
+                counts[index] = counts.TryGetValue(index, out int existing) ? existing + 1 : 1;
+            }
+
+            return counts;
+        }
 
         private static bool HasConfiguredDefaultFormations(Settings? settings)
         {

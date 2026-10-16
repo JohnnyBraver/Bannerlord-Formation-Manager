@@ -1,13 +1,18 @@
 # Changelog - Formation Manager
 
-## [Unreleased]
+## [v0.5.3] - 2026-10-16
 
 ### Added
 - **Troop Classifier v0.2.0 Roles**: Formation Manager now recognizes and exposes the Spear Infantry and Mounted Skirmisher roles introduced by the shared classifier.
+- **Custom-Plan Reinforcement Target Filling**: Reinforcements now fill the largest remaining target deficit for their troop type before following the plan's weights. The decision uses current active formation counts, so casualties and manual formation moves are reflected.
 
 ### Changed
 - **Centralized Role Integration**: Role lists, configured formation lookup, OOB card-family mapping, and role-plan refresh notifications now use one consumer-side role catalog.
-- **Deployment Reassignment Safety**: Mid-battle reassignment callbacks are ignored during deployment so empty target formations cannot cancel OOB selection.
+- **Consistent Assignment Priority**: Advanced per-troop plans take precedence over simple per-troop assignments, which take precedence over role splits and role defaults.
+- **Spawned-Kit OOB Classification**: When spawned-equipment classification is enabled, OOB card families and class counts reflect each agent's actual kit while formation placement continues to follow the troop plan.
+
+### Fixed
+- **Deployment Selection Stability**: Mid-battle reassignment callbacks are ignored during deployment so empty target formations cannot cancel OOB selection.
 
 ## [v0.5.2] - 2026-07-17
 
