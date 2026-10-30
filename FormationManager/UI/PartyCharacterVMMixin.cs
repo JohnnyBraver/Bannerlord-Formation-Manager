@@ -23,6 +23,12 @@ namespace FormationManager.UI
     internal sealed class PartyCharacterVMMixin : BaseViewModelMixin<PartyCharacterVM>
     {
         private static readonly string[] Labels = { "—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII" };
+        [DataSourceProperty] public TaleWorlds.Core.ViewModelCollection.Information.HintViewModel FormationBadgeHint { get; } =
+            new(new TaleWorlds.Localization.TextObject("I–VIII: assigned formation. —: use role or default rules. A: advanced plan; expand the troop row to edit it. Click to cycle a simple assignment; right-click to clear it."));
+        [DataSourceProperty] public TaleWorlds.Core.ViewModelCollection.Information.HintViewModel SecondaryFormationBadgeHint { get; } =
+            new(new TaleWorlds.Localization.TextObject("Add a second formation to split this troop type evenly. Click to cycle formations; right-click to remove the second assignment."));
+        [DataSourceProperty] public TaleWorlds.Core.ViewModelCollection.Information.HintViewModel RoleBadgeHint { get; } =
+            new(new TaleWorlds.Localization.TextObject("R: role formation rules. Expand this row to edit equipment-role assignments."));
         private static readonly ConditionalWeakTable<PartyCharacterVM, PartyCharacterVMMixin> Instances = new();
         private static readonly List<WeakReference<PartyCharacterVMMixin>> ActiveMixins = new();
         private static WeakReference<PartyCharacterVMMixin>? LastSelectedMixin;
@@ -933,7 +939,7 @@ namespace FormationManager.UI
             {
                 _autosaveHintShown = true;
                 InformationManager.DisplayMessage(new InformationMessage(
-                    "[Formation Manager] Changes are drafts. Enable 'Autosave Advanced Formation Plans' in Settings > Multi-Formation Splits to save each edit immediately."));
+                    "[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Autosave Advanced Formation Plans' to apply each edit immediately."));
             }
         }
 

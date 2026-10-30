@@ -1,15 +1,14 @@
 <Prefab>
   <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" DoNotAcceptEvents="true">
     <Children>
-      <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="490" SuggestedHeight="28" HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="83" MarginRight="40" StackLayout.LayoutMethod="HorizontalLeftToRight" IsEnabled="@AreFormationProfilesAvailable">
+      <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="545" SuggestedHeight="36" HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="97" MarginRight="25" StackLayout.LayoutMethod="HorizontalLeftToRight" IsEnabled="@AreFormationProfilesAvailable">
         <Children>
-          <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="230" Text="@FormationProfileCaption" Brush="Party.Text.Tuple" Brush.FontSize="13" />
-          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="90" Command.Click="ExecuteFormationProfiles" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Profiles" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
-          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="70" Command.Click="ExecuteSaveFormationProfile" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
-          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="90" Command.Click="ExecuteSaveFormationProfileAs" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save as" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+          <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="235" ClipContents="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="@FormationProfileCaption" Brush="Party.Text.Tuple" Brush.FontSize="16" /><HintWidget DataSource="{FormationProfileHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" /></Children></Widget>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" MarginLeft="6" Command.Click="ExecuteFormationProfiles" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Profiles" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="90" MarginLeft="6" Command.Click="ExecuteSaveFormationProfile" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" MarginLeft="6" Command.Click="ExecuteSaveFormationProfileAs" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save as" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
         </Children>
       </ListPanel>
-      <FormationProfile.Dialog DataSource="{FormationProfileDialog}" />
     </Children>
   </Widget>
 </Prefab>

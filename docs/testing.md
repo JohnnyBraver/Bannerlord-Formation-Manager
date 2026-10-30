@@ -26,6 +26,8 @@ Run the automated allocator and profile reliability suite with `& .\scripts\test
 
 After building, run `& .\scripts\check-profile-ui.ps1 -ExerciseWorkflow` to check compiled view-model bindings, the two native screen insertion targets, the shared dialog, and the classifier coverage API. It also exercises the real compiled dialog's dirty review, Cancel, Discard/load, Save as, overwrite warning, warning toggle, and Save/load continuation against isolated fixture storage under `.tmp`. Omit the switch for structural checks only. See [profiles.md](profiles.md) for behavior and the remaining in-game acceptance checklist.
 
+The UI check also rewrites the installed native Party screen's method instructions in memory and verifies every shortcut input read is guarded, without patching or running the game. It checks the modal-only dialog placement, actual inner scrollbar target, distinct informational/selection rows, roster-offset targets, and no-op save continuation. It does not verify native focus behavior or rendered layout; those require the in-game modal-input checklist in `profiles.md`.
+
 ## Inspect Bannerlord APIs
 
 The inspector is a tiny compiled helper because direct PowerShell reflection can be blocked by constrained language mode.

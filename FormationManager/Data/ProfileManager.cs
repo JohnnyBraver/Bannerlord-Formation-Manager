@@ -33,7 +33,7 @@ namespace FormationManager.Data
         public static bool HasCampaign => CampaignState != null;
         public static string ConfigDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Mount and Blade II Bannerlord", "Configs", "FormationManager");
         public static string Caption => CampaignState == null ? "Profiles unavailable" :
-            (CampaignState.ProfileId == null && CampaignState.HasLocalEdits ? "Unnamed campaign configuration" : CampaignState.LoadedName) +
+            (CampaignState.ProfileId == null && CampaignState.HasLocalEdits ? "Unnamed profile" : CampaignState.LoadedName) +
             (CampaignState.HasLocalEdits ? " *" : string.Empty) +
             (_repository!.HasUpdate(CampaignKey!) ? " · Updated profile available" : string.Empty);
 
@@ -77,7 +77,7 @@ namespace FormationManager.Data
             catch (Exception ex)
             {
                 if (_repository == null) _initializationFailed = true;
-                ReportError("Cannot activate formation profiles: " + ex.Message);
+                ReportError("Formation profiles could not be opened. Your stored profiles have not been replaced.", ex);
             }
         }
 
@@ -124,7 +124,7 @@ namespace FormationManager.Data
             {
                 // Keep edits and back off; don't repeat an error on every campaign tick.
                 _flushElapsed = -14.5f;
-                ReportError("Could not save the working configuration; edits remain in memory: " + ex.Message);
+                ReportError("Formation edits could not be written to disk. They remain available in this session; do not exit until saving succeeds.", ex);
             }
         }
 
@@ -135,7 +135,7 @@ namespace FormationManager.Data
             {
                 if (_repository!.RefreshCleanCampaign(CampaignKey!)) { Replaced?.Invoke(); Changed?.Invoke(); }
             }
-            catch (Exception ex) { ReportError("Could not refresh the shared profile: " + ex.Message); }
+            catch (Exception ex) { ReportError("The shared profile could not be updated. This campaign is still using its previous settings.", ex); }
         }
 
         public static void LoadProfile(string? id)
@@ -202,7 +202,7 @@ namespace FormationManager.Data
         {
             if (!success || !HasCampaign || string.IsNullOrWhiteSpace(slot)) return;
             try { _repository!.Commit(db => db.SaveSlotAliases[slot] = CampaignKey!); }
-            catch (Exception ex) { ReportError("Could not associate the new save slot: " + ex.Message); }
+            catch (Exception ex) { ReportError("Formation Manager could not link the new save slot to this campaign's profile settings.", ex); }
         }
 
         public static void EndCampaign()
@@ -214,8 +214,13 @@ namespace FormationManager.Data
             _sessionKey = "session:" + Guid.NewGuid().ToString("N");
         }
 
-        public static void ReportError(string text)
-            => InformationManager.DisplayMessage(new InformationMessage("[Formation Manager] " + text, new Color(0.9f, 0.3f, 0.3f)));
+        public static void ReportError(string text, Exception? error = null)
+        {
+            Logger.Log("[Profiles] " + text + (error == null ? string.Empty : Environment.NewLine + error));
+            int detail = text.IndexOf(": ", StringComparison.Ordinal);
+            string playerText = detail >= 0 ? text.Substring(0, detail) + ". See the Formation Manager log for details." : text;
+            InformationManager.DisplayMessage(new InformationMessage("[Formation Manager] " + playerText, new Color(0.9f, 0.3f, 0.3f)));
+        }
     }
 
     internal sealed class ProfileCampaignBehavior : CampaignBehaviorBase

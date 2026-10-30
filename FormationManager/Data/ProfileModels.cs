@@ -183,12 +183,12 @@ namespace FormationManager.Data
             foreach (string role in before.RoleAssignments.Keys.Concat(after.RoleAssignments.Keys).Distinct().OrderBy(id => id))
             {
                 string oldRule = RoleDescription(before, role), newRule = RoleDescription(after, role);
-                if (oldRule != newRule) rows.Add($"Role {role}: {oldRule} → {newRule}");
+                if (oldRule != newRule) rows.Add($"Role {ProfileText.Label(role)}: {oldRule} → {newRule}");
             }
             foreach (string key in FormationRuleSettings.Defaults.Keys)
             {
                 int oldValue = before.Rules.Get<int>(key), newValue = after.Rules.Get<int>(key);
-                if (oldValue != newValue) rows.Add($"Rule {key}: {oldValue} → {newValue}");
+                if (oldValue != newValue) rows.Add($"{ProfileText.Label(key)}: {ProfileText.Value(key, oldValue)} → {ProfileText.Value(key, newValue)}");
             }
             return rows;
         }
@@ -197,12 +197,12 @@ namespace FormationManager.Data
         {
             if (config.DeploymentPlans.TryGetValue(id, out var plan))
             {
-                if (plan.Mode == TroopDeploymentPlanMode.Even) return "even split " + string.Join(", ", plan.FormationIndices.OrderBy(i => i).Select(i => i + 1));
+                if (plan.Mode == TroopDeploymentPlanMode.Even) return "even split " + string.Join(", ", plan.FormationIndices.OrderBy(i => i).Select(ProfileText.Formation));
                 return "targets " + Counts(plan.FormationTargets) + "; weights " + Counts(plan.FormationWeights);
             }
-            var slots = new List<int>();
-            if (config.Assignments.TryGetValue(id, out int primary)) slots.Add(primary + 1);
-            if (config.SecondaryAssignments.TryGetValue(id, out int secondary)) slots.Add(secondary + 1);
+            var slots = new List<string>();
+            if (config.Assignments.TryGetValue(id, out int primary)) slots.Add(ProfileText.Formation(primary));
+            if (config.SecondaryAssignments.TryGetValue(id, out int secondary)) slots.Add(ProfileText.Formation(secondary));
             return slots.Count == 0 ? "role/default rules" : string.Join(" / ", slots);
         }
 
@@ -210,9 +210,21 @@ namespace FormationManager.Data
         {
             if (!config.RoleAssignments.TryGetValue(role, out var rule)) return "default";
             var slots = rule.FormationIndices ?? new List<int> { rule.PrimaryFormation, rule.SecondaryFormation };
-            return "formations " + string.Join(", ", slots.Where(FormationPlanNormalizer.IsValidFormationIndex).Distinct().OrderBy(i => i).Select(i => i + 1));
+            return "formations " + string.Join(", ", slots.Where(FormationPlanNormalizer.IsValidFormationIndex).Distinct().OrderBy(i => i).Select(ProfileText.Formation));
         }
 
-        private static string Counts(Dictionary<int, int> counts) => string.Join(", ", counts.Where(p => p.Value > 0).OrderBy(p => p.Key).Select(p => $"{p.Key + 1}={p.Value}"));
+        private static string Counts(Dictionary<int, int> counts) => string.Join(", ", counts.Where(p => p.Value > 0).OrderBy(p => p.Key).Select(p => $"{ProfileText.Formation(p.Key)}: {p.Value}"));
+    }
+
+    public static class ProfileText
+    {
+        public static string Formation(int index) => index >= 0 && index < 8 ? new[] { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }[index] : "Invalid formation";
+        public static string Label(string key) => System.Text.RegularExpressions.Regex.Replace(key.Replace('_', ' '), "(?<=[a-z])(?=[A-Z])", " ")
+            .Replace("Use Party Manager Role Defaults", "Troop role defaults").Replace("Show Advanced Formation Editor", "Advanced formation plans")
+            .Replace("Auto Reassignment Enabled", "Automatic reassignment").Replace("Backline Reassignment Enabled", "Out-of-ammunition routing");
+        public static string Value(string key, int value) => key.EndsWith("Formation", StringComparison.Ordinal) ? Formation(value - 1) : value == 0 ? "Off" : value == 1 ? "On" : "Invalid value";
+        public static string Summary(ProfileConfiguration config) =>
+            $"{config.Assignments.Keys.Concat(config.SecondaryAssignments.Keys).Concat(config.DeploymentPlans.Keys).Distinct().Count()} troop plans · {config.RoleAssignments.Count} role rules · {config.Rules.Values.Count(p => !FormationRuleSettings.Defaults.ContainsKey(p.Key) || config.Rules.IsCustom(p.Key))} changed settings";
+        public const string ImportedDescription = "Imported from older per-character settings. The original campaign is unknown.";
     }
 }

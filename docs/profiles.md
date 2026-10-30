@@ -16,6 +16,10 @@ Overwriting a named profile updates the global library. Clean campaigns using it
 
 Formation-related MCM settings belong to the current profile. Interface preferences, advanced-editor autosave, managed-slider locks, the master enable switch, and overwrite-warning preferences remain global.
 
+Profile dialogs use a separate input-focus layer and suppress the Party screen's shortcut polling while open. Escape closes the dialog without closing the Party screen. Informational rows are not selectable. The toolbar has its own space below the composition statistics, and long names have a full-name tooltip.
+
+Load previews separate blocking errors from inactive rules, unavailable troop definitions, and troops using default placement. Only blocking errors disable loading. Saved-rule summaries remain visible with an empty party. Identical saves do not create new revisions or ask for overwrite confirmation; Save as with a new name still creates a separate profile.
+
 ## Deployment and reinforcements
 
 The OOB **Profiles** control applies a profile to the current battle and its reinforcements only. It does not change the campaign profile or its pending edits. **Undo** restores the actual previous deployment, including troop membership and formation orders where the native API supports restoration.
@@ -37,3 +41,5 @@ Existing per-character JSON files are imported once as **Imported …** profiles
 Automated tests exercise persistence, shared revisions, dirty baselines, drafts, migration, validation, coverage reports, and temporary reinforcement proportions. `scripts/check-profile-ui.ps1 -ExerciseWorkflow` checks the new bindings against the compiled view models, insertion targets against the installed native prefabs, and save/load dialog transitions using isolated fixture storage.
 
 In-game acceptance remains necessary: inspect the toolbar and dialogs at different UI scales; verify Save/Discard/Cancel and overwrite preferences; apply and undo profiles in mixed formations; test incoming reinforcements; and compare follower/sergeant allocation against native behavior in mixed-clan armies. Offline binding checks do not establish rendered layout or native battle behavior.
+
+For modal input acceptance, type letters associated with Party shortcuts in the profile-name field and verify that troop counts, filters, selection, and roster order do not change. Test Enter, Escape, mouse blocking, repeated open/close, and shortcut restoration after closing. Check the focused caret, long names, compact empty dialogs, and lists both shorter and longer than the available height.

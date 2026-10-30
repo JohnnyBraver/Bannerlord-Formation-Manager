@@ -18,6 +18,7 @@
                 Command.Click="ExecuteCycleFormation"
                 Command.AlternateClick="ExecuteClearFormation">
     <Children>
+      <HintWidget DataSource="{FormationBadgeHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
       <!-- Formation number label -->
       <TextWidget WidthSizePolicy="StretchToParent"
                   HeightSizePolicy="StretchToParent"
@@ -42,6 +43,7 @@
                 Command.Click="ExecuteCycleSecondaryFormation"
                 Command.AlternateClick="ExecuteClearSecondaryFormation">
     <Children>
+      <HintWidget DataSource="{SecondaryFormationBadgeHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
       <TextWidget WidthSizePolicy="StretchToParent"
                   HeightSizePolicy="StretchToParent"
                   Text="@SecondaryFormationLabel"
@@ -54,6 +56,7 @@
   </ButtonWidget>
   <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="32" SuggestedHeight="32" HorizontalAlignment="Right" VerticalAlignment="Center" MarginRight="165" IsVisible="@IsRolePlanBadgeVisible" Sprite="BlankWhiteSquare_9" Color="#332719FF">
     <Children>
+      <HintWidget DataSource="{RoleBadgeHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
       <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="R" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" DoNotAcceptEvents="true" />
     </Children>
   </Widget>

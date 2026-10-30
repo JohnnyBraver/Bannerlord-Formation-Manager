@@ -7,6 +7,8 @@ $dependencyRoots = @(
     (Join-Path $repositoryRoot 'FormationManager\bin\Release'),
     (Join-Path (Split-Path -Parent $repositoryRoot) 'Bannerlord-Troop-Classifier\TroopClassifier\bin\Release'),
     $gameBin,
+    (Join-Path $gameRoot 'Modules\Native\bin\Win64_Shipping_Client'),
+    (Join-Path $gameRoot 'Modules\SandBox\bin\Win64_Shipping_Client'),
     (Join-Path $gameRoot 'Modules\Bannerlord.UIExtenderEx\bin\Win64_Shipping_Client'),
     (Join-Path $gameRoot 'Modules\Bannerlord.MBOptionScreen\bin\Win64_Shipping_Client'),
     (Join-Path $gameRoot 'Modules\Bannerlord.Harmony\bin\Win64_Shipping_Client')
@@ -26,10 +28,14 @@ try {
     $dialogType = $modAssembly.GetType('FormationManager.UI.ProfileDialogVM', $true)
     $rowType = $modAssembly.GetType('FormationManager.UI.ProfileDialogRowVM', $true)
     $checks = @(
-        @{ Native='Modules\SandBox\GUI\Prefabs\Party\PartyScreen.xml'; XPath="descendant::PartyScreenWidget[@Id='PartyScreen']/Children"; Extension='PartyProfileToolbar.xml'; Type='FormationManager.UI.PartyProfileMixin' },
+        @{ Native='Modules\SandBox\GUI\Prefabs\Party\PartyScreen.xml'; XPath="descendant::BrushWidget[@Id='MainPartyPanel']/Children"; Extension='PartyProfileToolbar.xml'; Type='FormationManager.UI.PartyProfileMixin' },
         @{ Native='Modules\Native\GUI\Prefabs\OrderOfBattle\OrderOfBattle.xml'; XPath='descendant::OrderOfBattleScreenWidget/Children'; Extension='OobProfileToolbar.xml'; Type='FormationManager.UI.OobProfileMixin' }
     )
     $boundMembers = 0
+    [xml]$partyLayout = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\SandBox\GUI\Prefabs\Party\PartyScreen.xml') -Raw
+    foreach ($offsetTarget in @("descendant::ScrollablePanel[@Id='MainPartyScrollablePanel']", "descendant::Standard.VerticalScrollbar[@Id='MainPartyScrollbar']")) {
+        if ($partyLayout.SelectNodes($offsetTarget).Count -ne 1) { throw "Roster offset target is not unique: $offsetTarget" }
+    }
     function Assert-Bindings($document, $defaultType) {
         foreach ($attribute in $document.SelectNodes('//@*')) {
             $contextType = $defaultType
@@ -39,7 +45,7 @@ try {
                 if (-not $contextType.GetProperty($memberName)) { throw "Missing property $($contextType.Name).$memberName" }
                 $script:boundMembers++
             }
-            if ($attribute.Name.StartsWith('Command.')) {
+            if ($attribute.Name.StartsWith('Command.') -and -not $attribute.OwnerElement.HasAttribute('DataSource')) {
                 if (-not $contextType.GetMethod($attribute.Value)) { throw "Missing command $($contextType.Name).$($attribute.Value)" }
                 $script:boundMembers++
             }
@@ -51,7 +57,7 @@ try {
         if ($targets.Count -ne 1) { throw "Profile insertion target must be unique: $($check.Native)" }
         [xml]$extension = Get-Content -LiteralPath (Join-Path $repositoryRoot ('FormationManager\GUI\PrefabExtensions\' + $check.Extension)) -Raw
         Assert-Bindings $extension ($modAssembly.GetType($check.Type, $true))
-        if ($extension.SelectNodes('//FormationProfile.Dialog').Count -ne 1) { throw 'Each screen must contain exactly one shared dialog.' }
+        if ($extension.SelectNodes('//FormationProfile.Dialog').Count -ne 0) { throw 'Modal must be loaded on its own focus layer, not embedded in a screen.' }
         foreach ($node in $extension.DocumentElement.ChildNodes) {
             if ($node -is [System.Xml.XmlElement]) { [void]$targets[0].AppendChild($native.ImportNode($node,$true)) }
         }
@@ -59,6 +65,32 @@ try {
     [xml]$dialogXml = Get-Content -LiteralPath (Join-Path $repositoryRoot 'FormationManager\GUI\Prefabs\FormationProfile.Dialog.xml') -Raw
     Assert-Bindings $dialogXml $dialogType
     if ($dialogXml.SelectNodes('//ScrollablePanel').Count -ne 1) { throw 'The shared dialog must have one scrollable review list.' }
+    if ($dialogXml.SelectSingleNode('//ScrollablePanel').VerticalScrollbar -ne '..\Scrollbar\Scrollbar') { throw 'Scroll panel must target the actual ScrollbarWidget inside the standard prefab.' }
+    if ($dialogXml.SelectNodes('//ButtonWidget[@IsVisible="@IsSelectable"]').Count -ne 1 -or $dialogXml.SelectNodes('//TextWidget[@IsVisible="@IsInformational"]').Count -ne 1) { throw 'Library selections and informational rows need distinct presentation.' }
+    if (-not $modAssembly.GetType('FormationManager.UI.ProfileModalLayer')) { throw 'Missing modal input layer.' }
+    $nativePartyAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $gameRoot 'Modules\SandBox\bin\Win64_Shipping_Client\SandBox.GauntletUI.dll'))
+    $shortcutType = $modAssembly.GetType('FormationManager.UI.ProfilePartyShortcutPatch',$true)
+    $shortcutFlags = [Reflection.BindingFlags]'Public,NonPublic,Static,Instance'
+    $target = $shortcutType.GetMethod('TargetMethod',$shortcutFlags).Invoke($null,$null)
+    if ($target.Name -ne 'OnFrameTick' -or $target.DeclaringType.FullName -ne 'SandBox.GauntletUI.GauntletPartyScreen') { throw 'Shortcut guard must target the native Party frame input polling.' }
+    $harmonyAssembly = [AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq '0Harmony' } | Select-Object -First 1
+    $readInstructions = $harmonyAssembly.GetType('HarmonyLib.PatchProcessor').GetMethods() | Where-Object { $_.Name -eq 'GetOriginalInstructions' -and -not $_.GetParameters()[1].ParameterType.IsByRef } | Select-Object -First 1
+    $originalInstructions = $readInstructions.Invoke($null,[object[]]@($target.psobject.BaseObject,$null))
+    $inputReads = @($originalInstructions | Where-Object { $_.operand -is [Reflection.MethodInfo] -and $_.operand.DeclaringType.FullName -eq 'TaleWorlds.InputSystem.InputContext' -and $_.operand.ReturnType -eq [bool] }).Count
+    $rewriteArguments = [object[]]::new(1)
+    $rewriteArguments[0] = $originalInstructions.psobject.BaseObject
+    $rewritten = @($shortcutType.GetMethod('Transpiler',$shortcutFlags).Invoke($null,$rewriteArguments))
+    $filteredReads = @($rewritten | Where-Object { $_.operand -is [Reflection.MethodInfo] -and $_.operand.Name -eq 'FilterInput' }).Count
+    if ($inputReads -eq 0 -or $inputReads -ne $filteredReads) { throw 'Every native Party shortcut input read must be guarded without suppressing its frame update.' }
+    Write-Output "Verified native Party shortcut rewrite: $filteredReads input reads guarded."
+    $block = $shortcutType.GetField('_blockThisFrame',$shortcutFlags)
+    $filter = $shortcutType.GetMethod('FilterInput',$shortcutFlags)
+    try {
+        $block.SetValue($null,$true)
+        if ($filter.Invoke($null,[object[]]@($true))) { throw 'Party shortcut reached the underlying screen while modal.' }
+        $block.SetValue($null,$false)
+        if (-not $filter.Invoke($null,[object[]]@($true))) { throw 'Party shortcut did not resume after modal close.' }
+    } finally { $block.SetValue($null,$false) }
     $classifier = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[1] 'TroopClassifier.dll'))
     if (-not $classifier.GetType('TroopClassifier.TroopRoleClassifier',$true).GetMethod('ClassifyAll')) { throw 'Missing classifier equipment-variant API.' }
     Write-Output "Profile UI contract validated: $boundMembers compiled property/command bindings, both native insertion targets, shared dialog, and classifier API."
@@ -95,6 +127,11 @@ try {
         $copy = $repository.Database.Campaigns['ui'].ProfileId
         if ($copy -eq $target -or $repository.Database.Profiles[$target].Configuration.Assignments['fixture'] -ne 2) { throw 'Save as modified the original.' }
         $dialog.OpenSave($false,$null)
+        if ($dialog.Message -ne 'No changes to save.' -or $dialog.ShowSaveWarningToggle -or $repository.Database.Profiles[$copy].Revision -ne 1) { throw 'Unchanged save must not warn or create a revision.' }
+        if ($dialog.HasRows -or $dialog.HasScrollbar) { throw 'Empty no-op dialog must not reserve a review list or scrollbar.' }
+        $dialog.ExecuteCancel()
+        $repository.Database.Campaigns['ui'].Working.Assignments['fixture'] = 7
+        $dialog.OpenSave($false,$null)
         if ($dialog.Title -ne 'Overwrite shared profile?' -or -not $dialog.ShowSaveWarningToggle) { throw 'Missing shared overwrite warning.' }
         $dialog.ExecuteToggleWarning()
         if (-not $dialog.DontShowAgain -or -not $dialog.SaveWarningLabel.StartsWith('[x]')) { throw 'Warning toggle did not update.' }
@@ -109,6 +146,11 @@ try {
         $dialog.ExecutePrimary()
         if ($repository.Database.Profiles[$copy].Configuration.Assignments['fixture'] -ne 7 -or
             $repository.Database.Campaigns['ui'].ProfileId -ne $original -or $dialog.IsOpen) { throw 'Save and load continuation failed.' }
+        $script:noopContinued = $false
+        $continuation = [Action] { $script:noopContinued = $true }
+        $originalRevision = $repository.Database.Profiles[$original].Revision
+        $dialog.OpenSave($false,$continuation)
+        if (-not $script:noopContinued -or $repository.Database.Profiles[$original].Revision -ne $originalRevision) { throw 'No-op save must preserve the continuation without making a new revision.' }
         Write-Output 'Actual compiled dialog workflows passed: dirty review, Cancel, Discard/load, Save as, shared overwrite confirmation, warning toggle, and Save/load continuation.'
     }
 }

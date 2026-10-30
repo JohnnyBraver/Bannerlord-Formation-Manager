@@ -209,7 +209,7 @@ public sealed class ProfileReliabilityTests : IDisposable
         var troop = Troop("troop", "LightInfantry"); troop.NativeFormation = nativeFormation;
         Assert.True(config.HasPlacementRules);
         Assert.Equal(AssignmentRuleSource.NativeClassSetting, ProfileCoverage.Resolve(config, troop).Source);
-        Assert.DoesNotContain(ProfileLoadReport.Create(config, new[] { troop }).Messages, m => m.StartsWith("Default placement:"));
+        Assert.DoesNotContain(ProfileLoadReport.Create(config, new[] { troop }).Entries, e => e.Category == ProfileReportCategory.DefaultPlacement);
     }
 
     [Fact]
@@ -281,5 +281,75 @@ public sealed class ProfileReliabilityTests : IDisposable
     }
 
     private static ProfileTroopCoverage Troop(string id, params string[] roles) => new() { TroopId = id, Name = id, Count = 20, NativeFormation = 0, PossibleRoles = roles };
+    [Fact]
+    public void Identical_save_does_not_write_or_increment_revision()
+    {
+        var repository = Repository(); Assign(repository.Activate("a"), 0);
+        string id = repository.SaveProfile("a", "Shared", null);
+        var readOnly = new ProfileRepository(_directory, (_, _) => throw new IOException("Unexpected write"));
+        Assert.Equal(id, readOnly.SaveProfile("a", "Shared", id));
+        Assert.Equal(1, readOnly.Database.Profiles[id].Revision);
+    }
+
+    [Fact]
+    public void Identical_existing_profile_adopts_it_and_applies_drafts_without_new_revision()
+    {
+        var repository = Repository();
+        repository.Activate("author").PendingPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 0, 4 });
+        string id = repository.SaveProfile("author", "Drafts", null);
+        repository.Activate("other").PendingPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 4, 0 });
+        repository.SaveProfile("other", "Drafts", id);
+        Assert.Equal(1, repository.Database.Profiles[id].Revision);
+        Assert.Equal(id, repository.Database.Campaigns["other"].ProfileId);
+        Assert.Empty(repository.Database.Campaigns["other"].PendingPlans);
+        Assert.True(repository.Database.Campaigns["other"].Working.DeploymentPlans.ContainsKey("recruit"));
+    }
+
+    [Fact]
+    public void Noop_detection_uses_latest_shared_revision_not_loaded_baseline()
+    {
+        var repository = Repository(); Assign(repository.Activate("a"), 0);
+        string id = repository.SaveProfile("a", "Shared", null);
+        repository.Activate("b"); repository.LoadProfile("b", id);
+        Assign(repository.Database.Campaigns["a"], 4); repository.SaveProfile("a", "Shared", id);
+        repository.SaveProfile("b", "Shared", id);
+        Assert.Equal(3, repository.Database.Profiles[id].Revision);
+        Assert.Equal(0, repository.Database.Profiles[id].Configuration.Assignments["legionnaire"]);
+    }
+
+    [Fact]
+    public void Save_as_keeps_identical_profiles_distinct()
+    {
+        var repository = Repository(); Assign(repository.Activate("a"), 0);
+        string first = repository.SaveProfile("a", "First", null);
+        string copy = repository.SaveProfile("a", "Copy", null);
+        Assert.NotEqual(first, copy);
+        Assert.Equal(2, repository.Database.Profiles.Count);
+    }
+
+    [Fact]
+    public void Reports_have_typed_blockers_and_explicit_troop_counts()
+    {
+        var config = new ProfileConfiguration(); config.Assignments["other"] = 4;
+        var report = ProfileLoadReport.Create(config, new[] { new ProfileTroopCoverage { TroopId = "recruit", Name = "Recruit", Count = 1 } });
+        Assert.True(report.CanApply);
+        Assert.Equal(ProfileReportCategory.DefaultPlacement, Assert.Single(report.Entries).Category);
+        Assert.Equal("Recruit — 1 troop", report.Entries[0].Text);
+        config.Assignments["bad"] = 8;
+        Assert.Contains(ProfileLoadReport.Create(config, Array.Empty<ProfileTroopCoverage>()).Entries, e => e.Category == ProfileReportCategory.CannotLoad);
+    }
+
+    [Fact]
+    public void Readable_summary_and_diffs_do_not_require_a_party()
+    {
+        var config = new ProfileConfiguration(); config.Rules.Set("ShockInfantryFormation", 5);
+        config.Rules.Set("UsePartyManagerRoleDefaults", true);
+        Assert.Contains("2 changed settings", ProfileText.Summary(config));
+        var rows = ProfileDiff.Describe(new ProfileConfiguration(), config);
+        Assert.Contains(rows, r => r.Contains("Shock Infantry Formation: I → V"));
+        Assert.Contains(rows, r => r.Contains("Troop role defaults: Off → On"));
+        Assert.Contains("original campaign is unknown", ProfileText.ImportedDescription);
+    }
+
     public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
 }

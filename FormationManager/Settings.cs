@@ -41,7 +41,7 @@ namespace FormationManager
         [SettingPropertyBool(
             "Enable Formation Manager",
             RequireRestart = false,
-            HintText = "When enabled, troops are assigned to formations according to your configured rules. Disable to restore vanilla behaviour.",
+            HintText = "Apply this campaign's formation rules when you have full army command. Army followers and sergeants keep the game's normal troop allocation. Disable to use the game's normal formation handling.",
             Order = 0)]
         [SettingPropertyGroup("General", GroupOrder = 0)]
         public bool ModEnabled { get; set; } = true;
@@ -49,7 +49,7 @@ namespace FormationManager
         [SettingPropertyBool(
             "Enable Troop Role Defaults",
             RequireRestart = false,
-            HintText = "Use role-based troop classification to choose initial formation slots. Explicit troop assignments always take priority, and OOB changes remain editable for the current battle.",
+            HintText = "Choose initial formations by troop equipment and role. Individual troop assignments take priority. Manual changes on the deployment screen affect only the current battle.",
             Order = 0)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
         public bool UsePartyManagerRoleDefaults
@@ -61,7 +61,7 @@ namespace FormationManager
         [SettingPropertyBool(
             "Use Spawned Equipment Classification",
             RequireRestart = false,
-            HintText = "Classify each troop from the equipment it actually rolled for this battle. Enabled by default. Turn this off to use the troop's standard equipment sets, as Formation Manager did before v0.5.",
+            HintText = "Determine each soldier's role from their actual battle equipment. Turn this off to classify the troop type from its standard equipment sets instead.",
             Order = 1)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
         public bool UseSpawnedEquipmentClassification
@@ -309,7 +309,7 @@ namespace FormationManager
         [SettingPropertyBool(
             "Enable Out-of-Ammo Backline Reassignment",
             RequireRestart = false,
-            HintText = "When enabled, ranged troops with no ammo move to the configured backline formations. Enabled by default.",
+            HintText = "Move ranged troops with no ammunition to the selected backline formations. Requires Mid-Battle Reassignment and full army command. This setting belongs to the current profile.",
             Order = 6)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
         public bool BacklineReassignmentEnabled
@@ -348,13 +348,13 @@ namespace FormationManager
         [SettingPropertyBool(
             "Autosave Advanced Formation Plans",
             RequireRestart = false,
-            HintText = "Save advanced formation edits immediately when targets, weights, or active formations change. Disabled by default so edits remain a draft until the Save button is pressed.",
+            HintText = "Apply advanced formation edits immediately. When off, drafts are kept for this campaign but do not affect deployment until saved in the editor or included in a complete-profile save. This preference applies across campaigns.",
             Order = 2)]
         [SettingPropertyGroup("Multi-Formation Splits", GroupOrder = 2)]
         public bool AutosaveAdvancedFormationPlans { get; set; } = false;
 
         [SettingPropertyBool(
-            "Lock Managed OOB Sliders",
+            "Lock Managed Deployment Sliders",
             RequireRestart = false,
             HintText = "Lock Bannerlord's native weight sliders on formation cards seeded by Formation Manager. Turn this off to manually rebalance those cards in the Order of Battle screen.",
             Order = 3)]

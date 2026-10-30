@@ -86,6 +86,11 @@
   </ItemGroup>
 
   <!-- Copy GUI prefab extensions into output alongside the DLL -->
+  <ItemGroup><Reference Include="TaleWorlds.Engine.GauntletUI"><HintPath>$(BannerlordGameBin)\TaleWorlds.Engine.GauntletUI.dll</HintPath><Private>False</Private></Reference></ItemGroup>
+  <ItemGroup><Reference Include="TaleWorlds.GauntletUI"><HintPath>$(BannerlordGameBin)\TaleWorlds.GauntletUI.dll</HintPath><Private>False</Private></Reference></ItemGroup>
+  <ItemGroup><Reference Include="TaleWorlds.ScreenSystem"><HintPath>$(BannerlordGameBin)\TaleWorlds.ScreenSystem.dll</HintPath><Private>False</Private></Reference></ItemGroup>
+  <ItemGroup><Reference Include="TaleWorlds.InputSystem"><HintPath>$(BannerlordGameBin)\TaleWorlds.InputSystem.dll</HintPath><Private>False</Private></Reference></ItemGroup>
+  <ItemGroup><Reference Include="TaleWorlds.Engine"><HintPath>$(BannerlordGameBin)\TaleWorlds.Engine.dll</HintPath><Private>False</Private></Reference></ItemGroup>
   <ItemGroup>
     <Content Include="GUI\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

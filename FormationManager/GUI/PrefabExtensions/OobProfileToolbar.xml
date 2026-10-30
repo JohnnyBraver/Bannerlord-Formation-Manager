@@ -8,7 +8,6 @@
           <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" IsEnabled="@CanUndoFormationProfile" Command.Click="ExecuteUndoFormationProfile" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Undo" Brush="Party.Text.Tuple" Brush.FontSize="16" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
         </Children>
       </ListPanel>
-      <FormationProfile.Dialog DataSource="{FormationProfileDialog}" />
     </Children>
   </Widget>
 </Prefab>

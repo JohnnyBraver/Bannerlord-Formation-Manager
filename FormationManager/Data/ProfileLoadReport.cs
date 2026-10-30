@@ -70,58 +70,70 @@ namespace FormationManager.Data
         }
     }
 
+    public enum ProfileReportCategory { CannotLoad, RulesNotApplied, UnavailableTroops, DefaultPlacement }
+
+    public sealed class ProfileReportEntry
+    {
+        public ProfileReportCategory Category { get; }
+        public string Text { get; }
+        public ProfileReportEntry(ProfileReportCategory category, string text) { Category = category; Text = text; }
+    }
+
     public sealed class ProfileLoadReport
     {
-        public List<string> Messages { get; } = new();
-        public bool CanApply { get; private set; } = true;
+        public List<ProfileReportEntry> Entries { get; } = new();
+        public IReadOnlyList<string> Messages => Entries.Select(e => e.Text).ToArray();
+        public bool CanApply => Entries.All(e => e.Category != ProfileReportCategory.CannotLoad);
+        private void Add(ProfileReportCategory category, string text) => Entries.Add(new ProfileReportEntry(category, text));
 
-        public static ProfileLoadReport Create(ProfileConfiguration config, IEnumerable<ProfileTroopCoverage> troops, Func<string, bool>? definitionExists = null)
+        public static ProfileLoadReport Create(ProfileConfiguration config, IEnumerable<ProfileTroopCoverage> troops, Func<string, bool>? definitionExists = null, Func<string, string?>? nameOf = null)
         {
             var report = new ProfileLoadReport();
+            string TroopName(string id) => nameOf?.Invoke(id) ?? ProfileText.Label(id);
             if (config.IsBlank) return report;
             foreach (var pair in config.Assignments.Concat(config.SecondaryAssignments))
-                if (!FormationPlanNormalizer.IsValidFormationIndex(pair.Value)) report.Invalid("Invalid formation for " + pair.Key);
+                if (!FormationPlanNormalizer.IsValidFormationIndex(pair.Value)) report.Invalid(TroopName(pair.Key) + ": choose a formation from I to VIII.");
             foreach (var pair in config.DeploymentPlans)
             {
                 var plan = pair.Value;
                 if (!Enum.IsDefined(typeof(TroopDeploymentPlanMode), plan.Mode) || !plan.IsValid() || plan.FormationTargets.Concat(plan.FormationWeights).Any(p => !FormationPlanNormalizer.IsValidFormationIndex(p.Key) || p.Value < 0) ||
                     plan.FormationIndices.Any(i => !FormationPlanNormalizer.IsValidFormationIndex(i)))
-                    report.Invalid("Invalid advanced plan for " + pair.Key);
+                    report.Invalid(TroopName(pair.Key) + ": the advanced plan has invalid or missing formation targets or weights.");
             }
             foreach (var pair in config.Rules.Values)
             {
-                if (!FormationRuleSettings.Defaults.ContainsKey(pair.Key)) { report.Messages.Add("Unavailable rule setting: " + pair.Key); continue; }
+                if (!FormationRuleSettings.Defaults.ContainsKey(pair.Key)) { report.Add(ProfileReportCategory.RulesNotApplied, "Unavailable rule setting: " + ProfileText.Label(pair.Key)); continue; }
                 bool slot = pair.Key.EndsWith("Formation", StringComparison.Ordinal);
                 if (slot ? pair.Value < 1 || pair.Value > 8 : pair.Value < 0 || pair.Value > 1)
-                    report.Invalid("Invalid value for " + pair.Key);
+                    report.Invalid("Invalid value for " + ProfileText.Label(pair.Key));
             }
             foreach (var pair in config.RoleAssignments)
             {
-                if (!ProfileCoverage.RoleSettings.ContainsKey(pair.Key)) { report.Messages.Add("Unavailable role: " + pair.Key); continue; }
+                if (!ProfileCoverage.RoleSettings.ContainsKey(pair.Key)) { report.Add(ProfileReportCategory.RulesNotApplied, "Unavailable role: " + ProfileText.Label(pair.Key)); continue; }
                 if (pair.Value.FormationIndices?.Any(i => !FormationPlanNormalizer.IsValidFormationIndex(i)) == true)
-                    report.Invalid("Invalid formation in " + pair.Key + " rule");
+                    report.Invalid(ProfileText.Label(pair.Key) + ": choose formations from I to VIII.");
                 if ((pair.Value.PrimaryFormation != -1 && !FormationPlanNormalizer.IsValidFormationIndex(pair.Value.PrimaryFormation)) ||
                     (pair.Value.SecondaryFormation != -1 && !FormationPlanNormalizer.IsValidFormationIndex(pair.Value.SecondaryFormation)))
-                    report.Invalid("Invalid legacy formation in " + pair.Key + " rule");
+                    report.Invalid(ProfileText.Label(pair.Key) + ": a saved formation is outside I to VIII.");
             }
             bool advancedOff = !config.Rules.Get<bool>("ShowAdvancedFormationEditor");
             bool rolesOff = !config.Rules.Get<bool>("UsePartyManagerRoleDefaults") && ProfileCoverage.RoleSettings.Values.Any(config.Rules.IsCustom);
             if (advancedOff && (config.DeploymentPlans.Count > 0 || config.PausedDeploymentPlans.Count > 0))
-                report.Messages.Add("Advanced plans are disabled. Stored advanced plans will not be applied.");
-            if (rolesOff) report.Messages.Add("Custom weapon/role defaults are disabled. Explicit troop and role plans can still apply.");
+                report.Add(ProfileReportCategory.RulesNotApplied, "Advanced plans are disabled. Saved advanced plans will not be applied.");
+            if (rolesOff) report.Add(ProfileReportCategory.RulesNotApplied, "Custom weapon and role defaults are disabled. Troop assignments and role plans still apply.");
             foreach (var troop in troops.OrderBy(t => t.Name, StringComparer.CurrentCulture))
             {
                 if (advancedOff && (config.DeploymentPlans.ContainsKey(troop.TroopId) || config.PausedDeploymentPlans.ContainsKey(troop.TroopId))) continue;
                 if (rolesOff && troop.PossibleRoles.Any(role => ProfileCoverage.RoleSettings.TryGetValue(role, out var key) && config.Rules.IsCustom(key))) continue;
                 if (!ProfileCoverage.Resolve(config, troop).IsCovered)
-                    report.Messages.Add($"Default placement: {troop.Name} ({troop.Count})");
+                    report.Add(ProfileReportCategory.DefaultPlacement, $"{troop.Name} — {troop.Count} " + (troop.Count == 1 ? "troop" : "troops"));
             }
             if (definitionExists != null)
                 foreach (string id in config.Assignments.Keys.Concat(config.SecondaryAssignments.Keys).Concat(config.DeploymentPlans.Keys).Distinct().OrderBy(id => id))
-                    if (!definitionExists(id)) report.Messages.Add("Unavailable troop definition: " + id + ". Its rule is retained.");
+                    if (!definitionExists(id)) report.Add(ProfileReportCategory.UnavailableTroops, "Troop no longer available: " + ProfileText.Label(id) + ". Its saved assignment is kept.");
             return report;
         }
 
-        private void Invalid(string message) { CanApply = false; Messages.Add(message); }
+        private void Invalid(string message) => Add(ProfileReportCategory.CannotLoad, message);
     }
 }

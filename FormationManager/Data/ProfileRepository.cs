@@ -116,6 +116,14 @@ namespace FormationManager.Data
             name = name.Trim();
             if (name.Length == 0 || name.Length > 100) throw new ArgumentException("Choose a profile name between 1 and 100 characters.");
             string id = overwriteId ?? Guid.NewGuid().ToString("N");
+            if (overwriteId != null && Database.Profiles.TryGetValue(id, out var unchanged) &&
+                unchanged.Configuration.Fingerprint() == Database.Campaigns[campaignKey].Candidate().Fingerprint())
+            {
+                var state = Database.Campaigns[campaignKey];
+                if (state.ProfileId != id || state.LoadedRevision != unchanged.Revision || state.HasLocalEdits || state.PendingPlans.Count > 0 || state.PendingRoles.Count > 0)
+                    Commit(db => SetLoaded(db.Campaigns[campaignKey], db.Profiles[id]));
+                return id;
+            }
             Commit(db =>
             {
                 if (db.Profiles.Values.Any(p => p.Id != id && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))

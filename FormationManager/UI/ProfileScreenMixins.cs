@@ -7,6 +7,7 @@ using FormationManager.Patches;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Party;
 using TaleWorlds.Library;
+using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.MountAndBlade.ViewModelCollection.OrderOfBattle;
@@ -22,6 +23,7 @@ namespace FormationManager.UI
             ProfileManager.Changed += Refresh;
         }
         [DataSourceProperty] public string FormationProfileCaption => ProfileManager.Caption;
+        [DataSourceProperty] public HintViewModel FormationProfileHint => new HintViewModel(new TaleWorlds.Localization.TextObject(ProfileManager.Caption));
         [DataSourceProperty] public bool AreFormationProfilesAvailable => ProfileManager.HasCampaign && Settings.Instance?.ModEnabled == true;
         [DataSourceProperty] public ProfileDialogVM FormationProfileDialog { get; } = new();
         [DataSourceMethod] public void ExecuteFormationProfiles() => FormationProfileDialog.OpenLibrary();
@@ -30,6 +32,7 @@ namespace FormationManager.UI
         private void Refresh()
         {
             OnPropertyChanged(nameof(FormationProfileCaption));
+            OnPropertyChanged(nameof(FormationProfileHint));
             OnPropertyChanged(nameof(AreFormationProfilesAvailable));
         }
         public override void OnRefresh() => Refresh();
@@ -54,14 +57,14 @@ namespace FormationManager.UI
         }
         [DataSourceProperty] public ProfileDialogVM FormationProfileDialog { get; }
         [DataSourceProperty] public string FormationProfileCaption => !MissionGuards.HasFullPlayerCommand(Mission.Current)
-            ? "Profiles require native general command" : "This battle: " + (ProfileManager.Battle?.Name ?? ProfileManager.CampaignState?.LoadedName ?? "Blank");
+            ? "Profiles require full army command" : "This battle: " + (ProfileManager.Battle?.Name ?? ProfileManager.CampaignState?.LoadedName ?? "Blank");
         [DataSourceProperty] public bool AreFormationProfilesAvailable => ProfileManager.HasCampaign && Settings.Instance?.ModEnabled == true && Mission.Current?.Mode == MissionMode.Deployment && MissionGuards.HasFullPlayerCommand(Mission.Current);
         [DataSourceProperty] public bool CanUndoFormationProfile => AreFormationProfilesAvailable && OobProfileSession.CanUndo;
         [DataSourceMethod] public void ExecuteFormationProfiles() => FormationProfileDialog.OpenLibrary();
         [DataSourceMethod] public void ExecuteUndoFormationProfile()
         {
             try { if (ViewModel != null) OobProfileSession.Undo(ViewModel); Refresh(); }
-            catch (Exception ex) { ProfileManager.ReportError("Cannot undo the profile: " + ex.Message); }
+            catch (Exception ex) { ProfileManager.ReportError("The previous deployment could not be fully restored. Check troop placement before starting the battle.", ex); }
         }
         private void OnDialogChanged(bool open)
         {
@@ -95,12 +98,23 @@ namespace FormationManager.UI
         }
     }
 
-    [PrefabExtension("PartyScreen", "descendant::PartyScreenWidget[@Id='PartyScreen']/Children")]
+    [PrefabExtension("PartyScreen", "descendant::BrushWidget[@Id='MainPartyPanel']/Children")]
     public sealed class PartyProfileToolbarPatch : PrefabExtensionInsertPatch
     {
         public override InsertType Type => InsertType.Child;
         public override int Index => int.MaxValue;
         [PrefabExtensionFileName(true)] public string Content => "PartyProfileToolbar";
+    }
+
+    [PrefabExtension("PartyScreen", "descendant::ScrollablePanel[@Id='MainPartyScrollablePanel']")]
+    public sealed class ProfileRosterOffsetPatch : PrefabExtensionSetAttributePatch
+    {
+        public override System.Collections.Generic.List<Attribute> Attributes => new() { new Attribute("MarginTop", "150") };
+    }
+    [PrefabExtension("PartyScreen", "descendant::Standard.VerticalScrollbar[@Id='MainPartyScrollbar']")]
+    public sealed class ProfileScrollbarOffsetPatch : PrefabExtensionSetAttributePatch
+    {
+        public override System.Collections.Generic.List<Attribute> Attributes => new() { new Attribute("MarginTop", "150") };
     }
 
     [PrefabExtension("OrderOfBattle", "descendant::OrderOfBattleScreenWidget/Children")]

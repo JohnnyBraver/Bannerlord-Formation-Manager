@@ -20,6 +20,8 @@ namespace FormationManager.UI
         private bool _selected;
         public ProfileDialogRowVM(string text, Action? select = null) { Text = text; _select = select; }
         [DataSourceProperty] public string Text { get; }
+        [DataSourceProperty] public bool IsSelectable => _select != null;
+        [DataSourceProperty] public bool IsInformational => _select == null;
         [DataSourceProperty] public bool IsSelected { get => _selected; set { _selected = value; OnPropertyChanged(nameof(IsSelected)); } }
         [DataSourceMethod] public void ExecuteSelect() => _select?.Invoke();
     }
@@ -36,8 +38,14 @@ namespace FormationManager.UI
         private string _name = string.Empty;
         private bool _isOpen;
         private bool _dontShowAgain;
+        private ProfileModalLayer? _modal;
         public static ProfileDialogVM? Active { get; private set; }
+        [DataSourceProperty] public bool HasRows => Rows.Count > 0;
+        [DataSourceProperty] public int DialogHeight => HasRows ? 760 : ShowName ? 340 : 380;
+        [DataSourceProperty] public int ReviewHeight => ShowSaveWarningToggle ? 360 : 420;
+        [DataSourceProperty] public bool HasScrollbar => Rows.Count * 66 > ReviewHeight;
         public event Action<bool>? OpenChanged;
+        public void CheckEscape(TaleWorlds.ScreenSystem.ScreenLayer layer) => _modal?.CheckEscape(layer);
 
         public ProfileDialogVM(OrderOfBattleVM? oob = null) { _oob = oob; }
         [DataSourceProperty] public bool IsOpen => _isOpen;
@@ -61,13 +69,22 @@ namespace FormationManager.UI
             ShowName = false; ShowSaveWarningToggle = false;
             Rows.Clear();
             if (rows != null) foreach (string row in rows) Rows.Add(new ProfileDialogRowVM(DisplayNames(row)));
-            if (!_isOpen) { _isOpen = true; Active = this; OpenChanged?.Invoke(true); }
+            if (!_isOpen)
+            {
+                _isOpen = true; Active = this;
+                try
+                {
+                    if (TaleWorlds.ScreenSystem.ScreenManager.TopScreen != null) _modal = new ProfileModalLayer(this);
+                    OpenChanged?.Invoke(true);
+                }
+                catch { ExecuteCancel(); throw; }
+            }
             Notify();
         }
 
         private void Notify()
         {
-            foreach (string property in new[] { nameof(IsOpen), nameof(Title), nameof(Message), nameof(PrimaryText), nameof(SecondaryText), nameof(HasSecondary), nameof(CanContinue), nameof(ShowName), nameof(ShowSaveWarningToggle) }) OnPropertyChanged(property);
+            foreach (string property in new[] { nameof(IsOpen), nameof(Title), nameof(Message), nameof(PrimaryText), nameof(SecondaryText), nameof(HasSecondary), nameof(CanContinue), nameof(ShowName), nameof(ShowSaveWarningToggle), nameof(HasRows), nameof(DialogHeight), nameof(ReviewHeight), nameof(HasScrollbar) }) OnPropertyChanged(property);
         }
 
         public void OpenLibrary()
@@ -76,11 +93,12 @@ namespace FormationManager.UI
             if (_oob != null && !MissionGuards.HasFullPlayerCommand(Mission.Current)) return;
             _afterSave = null;
             _selectedId = null; _selectedName = "Blank";
-            Show("Formation profiles", _oob == null ? "Load into this campaign. Local changes are reviewed before replacement." : "Apply to this battle and its reinforcements only. Campaign configuration is preserved.", "Review", Preview);
+            Show("Formation profiles", _oob == null ? "Choose a profile for this campaign. You can review unsaved changes before replacing them." : "Choose a profile for this battle and its reinforcements. Your campaign profile and drafts will not change.", "Review", Preview);
             AddProfileRow(null, "Blank", "No custom assignment or reassignment rules");
             foreach (var profile in ProfileManager.Repository!.Database.Profiles.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
                 AddProfileRow(profile.Id, profile.Name, "Revision " + profile.Revision);
             Rows[0].IsSelected = true;
+            Notify();
         }
 
         private void AddProfileRow(string? id, string name, string detail)
@@ -97,9 +115,25 @@ namespace FormationManager.UI
         private void Preview()
         {
             var configuration = ProfileManager.GetProfile(_selectedId);
-            var report = ProfileLoadReport.Create(configuration, Roster(configuration), id => MBObjectManager.Instance.GetObject<CharacterObject>(id) != null);
-            Show("Load " + _selectedName, report.Messages.Count == 0 ? "Ready. Troop assignments and matching custom rules were checked." : "Review the affected troops and rules. Default placement is allowed; invalid configuration must be corrected.",
-                _oob == null ? "Load profile" : "Apply to battle", report.CanApply ? RequestLoad : (Action?)null, report.Messages, "Back", OpenLibrary);
+            var report = ProfileLoadReport.Create(configuration, Roster(configuration), id => MBObjectManager.Instance.GetObject<CharacterObject>(id) != null,
+                id => MBObjectManager.Instance.GetObject<CharacterObject>(id)?.Name.ToString());
+            var rows = new List<string> { ProfileText.Summary(configuration) };
+            if (_selectedName.StartsWith("Imported ", StringComparison.Ordinal)) rows.Add(ProfileText.ImportedDescription);
+            foreach (ProfileReportCategory category in Enum.GetValues(typeof(ProfileReportCategory)))
+            {
+                var entries = report.Entries.Where(e => e.Category == category).ToArray();
+                if (entries.Length == 0) continue;
+                rows.Add(category == ProfileReportCategory.CannotLoad ? "Cannot load" : category == ProfileReportCategory.RulesNotApplied ? "Rules not applied" : category == ProfileReportCategory.UnavailableTroops ? "Unavailable troops" : "Default placement");
+                rows.AddRange(entries.Select(e => e.Text));
+            }
+            int defaults = report.Entries.Count(e => e.Category == ProfileReportCategory.DefaultPlacement);
+            var savedRules = ProfileDiff.Describe(new ProfileConfiguration(), configuration);
+            if (savedRules.Count > 0) { rows.Add("Saved rules"); rows.AddRange(savedRules); }
+            string message = !report.CanApply ? "This profile cannot be loaded. Review the problems below." : defaults > 0
+                ? defaults + (defaults == 1 ? " troop type will" : " troop types will") + " use default placement. These troops have no matching custom assignment in this profile."
+                : "Review this profile's saved plans and settings.";
+            Show("Load “" + _selectedName + "”", message,
+                _oob == null ? "Load profile" : "Apply to battle", report.CanApply ? RequestLoad : (Action?)null, rows, "Back", OpenLibrary);
         }
 
         private void RequestLoad()
@@ -115,8 +149,8 @@ namespace FormationManager.UI
             if (!state.HasLocalEdits) { Apply(); return; }
             var changes = ProfileDiff.Describe(state.LoadedSnapshot, state.Candidate());
             string message = state.ProfileId == null
-                ? "This campaign configuration has never been named. Save it as a profile before replacement, or discard its changes."
-                : "Unsaved changes since loading “" + state.LoadedName + "”. Pending editor drafts are included.";
+                ? "Your current formation settings have not been saved as a named profile. Save them before loading another profile, or discard them."
+                : "Changes since loading “" + state.LoadedName + "” are shown below, including unapplied editor drafts.";
             Show("Replace unsaved configuration?", message, "Save and load", () => OpenSave(false, Apply), changes, "Discard and load", Apply);
         }
 
@@ -139,7 +173,7 @@ namespace FormationManager.UI
                 return;
             }
             Name = string.Empty;
-            Show("Save formation profile", "Choose a name for this campaign configuration. Pending editor drafts will be included.", "Save", SaveName,
+            Show("Save formation profile", "Choose a profile name. Editor drafts will be included and applied to your campaign settings.", "Save", SaveName,
                 ProfileDiff.Describe(state.LoadedSnapshot, state.Candidate()));
             ShowName = true;
             Notify();
@@ -156,9 +190,17 @@ namespace FormationManager.UI
 
         private void ConfirmOverwrite(string id, string name)
         {
+            if (ProfileManager.Repository!.Database.Profiles[id].Configuration.Fingerprint() == ProfileManager.CampaignState!.Candidate().Fingerprint())
+            {
+                ProfileManager.SaveNamed(name, id);
+                var continuation = _afterSave; _afterSave = null;
+                if (continuation != null) continuation();
+                else Show("Formation profile", "No changes to save.", "Close", ExecuteCancel);
+                return;
+            }
             if (Settings.Instance?.ShowProfileSaveWarnings == false) { Save(name, id); return; }
             DontShowAgain = false;
-            Show("Overwrite shared profile?", "Replacing “" + name + "” affects every campaign using it. Campaigns without local edits automatically use the new revision; local edits are preserved until reloaded.",
+            Show("Overwrite shared profile?", "Update “" + name + "” for every campaign using it? Campaigns without unsaved changes will use the update automatically. Campaigns with unsaved changes keep their current settings.",
                 "Overwrite", () =>
                 {
                     Save(name, id);
@@ -166,7 +208,7 @@ namespace FormationManager.UI
                     {
                         Settings.Instance.ShowProfileSaveWarnings = false;
                         try { MCM.Abstractions.BaseSettingsProvider.Instance?.SaveSettings(Settings.Instance); }
-                        catch (Exception ex) { ProfileManager.ReportError("Profile saved, but the warning preference could not be persisted: " + ex.Message); }
+                        catch (Exception ex) { ProfileManager.ReportError("Your profile was saved, but the save-warning preference could not be saved.", ex); }
                     }
                 }, ProfileDiff.Describe(ProfileManager.Repository!.Database.Profiles[id].Configuration, ProfileManager.CampaignState!.Candidate()),
                 "Save as", () => OpenSave(true, _afterSave));
@@ -221,15 +263,21 @@ namespace FormationManager.UI
         private void Run(Action? action)
         {
             try { action?.Invoke(); }
-            catch (Exception ex) { Message = "Operation was not completed: " + ex.Message + ". Your current configuration is retained."; OnPropertyChanged(nameof(Message)); ProfileManager.ReportError(ex.Message); }
+            catch (Exception ex) { Data.Logger.Log("[Profiles] Dialog operation failed: " + ex); Message = "This action could not be completed. Check the Formation Manager log for details."; OnPropertyChanged(nameof(Message)); }
         }
         [DataSourceMethod] public void ExecuteToggleWarning() { DontShowAgain = !DontShowAgain; }
         [DataSourceMethod] public void ExecuteCancel()
         {
+            bool wasOpen = _isOpen;
             _isOpen = false; _afterSave = null;
             if (Active == this) Active = null;
-            OnPropertyChanged(nameof(IsOpen));
-            OpenChanged?.Invoke(false);
+            try { _modal?.Dispose(); }
+            finally
+            {
+                _modal = null;
+                OnPropertyChanged(nameof(IsOpen));
+                if (wasOpen) OpenChanged?.Invoke(false);
+            }
         }
     }
 }
