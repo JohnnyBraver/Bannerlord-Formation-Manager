@@ -1,0 +1,285 @@
+using FormationManager.Data;
+using Newtonsoft.Json;
+
+namespace FormationManager.Tests;
+
+public sealed class ProfileReliabilityTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "fm-profiles-" + Guid.NewGuid().ToString("N"));
+    private ProfileRepository Repository() => new(_directory);
+    private static void Assign(CampaignProfileState state, int slot) => state.Working.Assignments["legionnaire"] = slot;
+
+    [Fact]
+    public void Unknown_campaigns_start_blank_and_are_isolated()
+    {
+        var repository = Repository();
+        Assert.False(repository.Activate("campaign:a").HasLocalEdits);
+        Assign(repository.Database.Campaigns["campaign:a"], 4);
+        Assert.True(repository.Database.Campaigns["campaign:a"].HasLocalEdits);
+        Assert.True(repository.Activate("campaign:b").Working.IsBlank);
+        Assert.False(repository.Database.Campaigns["campaign:b"].HasLocalEdits);
+    }
+
+    [Fact]
+    public void Clean_campaigns_follow_shared_updates_but_local_edits_survive()
+    {
+        var repository = Repository();
+        Assign(repository.Activate("author"), 0);
+        string id = repository.SaveProfile("author", "Field army", null);
+        repository.Activate("clean"); repository.LoadProfile("clean", id);
+        repository.Activate("edited"); repository.LoadProfile("edited", id);
+        Assign(repository.Database.Campaigns["edited"], 5);
+        Assign(repository.Database.Campaigns["author"], 3);
+        repository.SaveProfile("author", "Field army", id);
+        Assert.False(repository.Database.Campaigns["clean"].HasLocalEdits);
+        Assert.True(repository.RefreshCleanCampaign("clean"));
+        Assert.Equal(3, repository.Database.Campaigns["clean"].Working.Assignments["legionnaire"]);
+        Assert.False(repository.RefreshCleanCampaign("edited"));
+        Assert.Equal(5, repository.Database.Campaigns["edited"].Working.Assignments["legionnaire"]);
+        Assert.Equal(0, repository.Database.Campaigns["edited"].LoadedSnapshot.Assignments["legionnaire"]);
+        Assert.True(repository.HasUpdate("edited"));
+    }
+
+    [Fact]
+    public void Pending_drafts_survive_restart_and_are_included_in_save()
+    {
+        var repository = Repository();
+        var state = repository.Activate("a");
+        state.PendingPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 0, 4 });
+        state.PendingRoles["ShockInfantry"] = new RoleAssignment { FormationIndices = new() { 4 }, SplitEnabled = true };
+        repository.Flush();
+        repository = Repository();
+        Assert.True(repository.Activate("a").HasLocalEdits);
+        string id = repository.SaveProfile("a", "Drafts", null);
+        Assert.Equal(new[] { 0, 4 }, repository.Database.Profiles[id].Configuration.DeploymentPlans["recruit"].FormationIndices);
+        Assert.True(repository.Database.Profiles[id].Configuration.RoleAssignments.ContainsKey("ShockInfantry"));
+        Assert.Empty(repository.Database.Campaigns["a"].PendingPlans);
+        Assert.False(repository.Database.Campaigns["a"].HasLocalEdits);
+    }
+
+    [Fact]
+    public void Reverted_changes_are_clean_and_archive_history_is_not_a_profile_edit()
+    {
+        var state = new CampaignProfileState();
+        Assign(state, 0);
+        state.Working.Assignments.Remove("legionnaire");
+        state.Working.Rules.Set("ShieldInfantryFormation", 5);
+        state.Working.Rules.Set("ShieldInfantryFormation", 1);
+        state.Working.ArchivedDeploymentPlans["old"] = TroopDeploymentPlan.CreateEven(new[] { 0, 1 });
+        Assert.False(state.HasLocalEdits);
+    }
+
+    [Fact]
+    public void Equivalent_legacy_and_editor_role_plans_do_not_trigger_discard_warning()
+    {
+        var state = new CampaignProfileState();
+        state.LoadedSnapshot.RoleAssignments["ShieldInfantry"] = new RoleAssignment { PrimaryFormation = 0, SecondaryFormation = 4 };
+        state.Working = state.LoadedSnapshot.Clone();
+        state.PendingRoles["ShieldInfantry"] = new RoleAssignment { FormationIndices = new() { 4, 0 }, SplitEnabled = true };
+        Assert.False(state.HasLocalEdits);
+    }
+
+    [Fact]
+    public void Equivalent_even_plan_order_is_not_a_local_edit()
+    {
+        var state = new CampaignProfileState();
+        state.LoadedSnapshot.DeploymentPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 4, 0 });
+        state.Working = state.LoadedSnapshot.Clone();
+        state.Working.DeploymentPlans["recruit"].FormationIndices.Reverse();
+        Assert.False(state.HasLocalEdits);
+    }
+
+    [Fact]
+    public void Loading_blank_clears_rules_and_drafts_without_changing_shared_profiles()
+    {
+        var repository = Repository();
+        Assign(repository.Activate("a"), 4);
+        string id = repository.SaveProfile("a", "Original", null);
+        repository.Database.Campaigns["a"].PendingPlans["other"] = null;
+        repository.LoadProfile("a", null);
+        Assert.True(repository.Database.Campaigns["a"].Working.IsBlank);
+        Assert.Null(repository.Database.Campaigns["a"].ProfileId);
+        Assert.Empty(repository.Database.Campaigns["a"].PendingPlans);
+        Assert.Equal(4, repository.Database.Profiles[id].Configuration.Assignments["legionnaire"]);
+    }
+
+    [Fact]
+    public void Failed_overwrite_does_not_replace_shared_profile_or_discard_edits()
+    {
+        var good = Repository();
+        Assign(good.Activate("a"), 0);
+        string id = good.SaveProfile("a", "Shared", null);
+        var failing = new ProfileRepository(_directory, (_, _) => throw new IOException("Read only"));
+        Assign(failing.Database.Campaigns["a"], 5);
+        Assert.Throws<IOException>(() => failing.SaveProfile("a", "Shared", id));
+        Assert.Equal(0, failing.Database.Profiles[id].Configuration.Assignments["legionnaire"]);
+        Assert.Equal(5, failing.Database.Campaigns["a"].Working.Assignments["legionnaire"]);
+        Assert.True(failing.Database.Campaigns["a"].HasLocalEdits);
+        Assert.Equal(0, Repository().Database.Profiles[id].Configuration.Assignments["legionnaire"]);
+    }
+
+    [Fact]
+    public void Campaign_identity_survives_successors_and_legacy_aliases_follow_observed_saves()
+    {
+        var repository = Repository();
+        string key = repository.ResolveCampaign("game123", "before succession", "session:x");
+        Assert.Equal(key, repository.ResolveCampaign("game123", "successor save", "session:y"));
+        string legacy = repository.ResolveCampaign("oldSave", "legacy save", "session:x");
+        Assert.Equal(legacy, repository.ResolveCampaign("oldSave", "legacy save", "session:y"));
+        repository.Commit(db => db.SaveSlotAliases["successor"] = legacy);
+        Assert.Equal(legacy, Repository().ResolveCampaign(null, "successor", "session:z"));
+        Assert.NotEqual(legacy, repository.ResolveCampaign("oldSave", "different legacy campaign", "session:z"));
+    }
+
+    [Fact]
+    public void Legacy_import_is_idempotent_preserves_original_and_does_not_bind_campaign()
+    {
+        Directory.CreateDirectory(_directory);
+        string legacyFile = Path.Combine(_directory, "main_hero.json");
+        string original = "{\"Assignments\":{\"recruit\":4}}";
+        File.WriteAllText(legacyFile, original);
+        var repository = Repository();
+        Assert.Empty(repository.ImportLegacy(new FormationRuleSettings()));
+        Assert.Empty(repository.ImportLegacy(new FormationRuleSettings()));
+        Assert.Single(repository.Database.Profiles);
+        Assert.Equal(original, File.ReadAllText(legacyFile));
+        Assert.True(repository.Activate("unassociated").Working.IsBlank);
+    }
+
+    [Fact]
+    public void Unsupported_library_version_is_never_replaced()
+    {
+        Directory.CreateDirectory(_directory);
+        string path = Path.Combine(_directory, "profiles-v1.json");
+        File.WriteAllText(path, "{\"SchemaVersion\":99}");
+        Assert.Throws<InvalidDataException>(() => Repository());
+        Assert.Contains("99", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Corrupt_nested_configuration_is_rejected_without_overwriting_the_library()
+    {
+        Directory.CreateDirectory(_directory);
+        string path = Path.Combine(_directory, "profiles-v1.json");
+        string contents = "{\"SchemaVersion\":1,\"Profiles\":{},\"Campaigns\":{\"a\":{\"Working\":{\"Assignments\":null}}}}";
+        File.WriteAllText(path, contents);
+        Assert.Throws<InvalidDataException>(() => Repository());
+        Assert.Equal(contents, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Legacy_exact_count_plans_are_migrated_into_targets()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "old_hero.json"), "{\"DeploymentPlans\":{\"recruit\":{\"Mode\":1,\"FormationCounts\":{\"4\":7}}}}");
+        var repository = Repository();
+        Assert.Empty(repository.ImportLegacy(new FormationRuleSettings()));
+        var config = Assert.Single(repository.Database.Profiles.Values).Configuration;
+        Assert.Equal(7, config.DeploymentPlans["recruit"].FormationTargets[4]);
+        Assert.True(ProfileLoadReport.Create(config, Array.Empty<ProfileTroopCoverage>()).CanApply);
+    }
+
+    [Fact]
+    public void Unknown_rules_are_reported_instead_of_being_mistaken_for_blank()
+    {
+        var config = new ProfileConfiguration(); config.Rules.Values["FutureWeaponRule"] = 1;
+        Assert.False(config.IsBlank);
+        Assert.Contains(ProfileLoadReport.Create(config, Array.Empty<ProfileTroopCoverage>()).Messages, m => m.Contains("Unavailable rule"));
+    }
+
+    [Fact]
+    public void Explicit_native_slot_assignment_is_covered_but_stock_fallback_is_not()
+    {
+        var config = new ProfileConfiguration();
+        var troop = Troop("recruit", "LightInfantry");
+        Assert.False(ProfileCoverage.Resolve(config, troop).IsCovered);
+        config.Assignments["recruit"] = 0;
+        Assert.Equal(AssignmentRuleSource.TroopAssignment, ProfileCoverage.Resolve(config, troop).Source);
+        Assert.Empty(ProfileLoadReport.Create(config, new[] { troop }).Messages);
+    }
+
+    [Theory]
+    [InlineData("InfantryFormation", 0)]
+    [InlineData("ArcherFormation", 1)]
+    [InlineData("CavalryFormation", 2)]
+    [InlineData("HorseArcherRoleFormation", 3)]
+    public void Custom_native_class_rules_count_as_coverage(string setting, int nativeFormation)
+    {
+        var config = new ProfileConfiguration(); config.Rules.Set(setting, 5);
+        var troop = Troop("troop", "LightInfantry"); troop.NativeFormation = nativeFormation;
+        Assert.True(config.HasPlacementRules);
+        Assert.Equal(AssignmentRuleSource.NativeClassSetting, ProfileCoverage.Resolve(config, troop).Source);
+        Assert.DoesNotContain(ProfileLoadReport.Create(config, new[] { troop }).Messages, m => m.StartsWith("Default placement:"));
+    }
+
+    [Fact]
+    public void Any_matching_custom_equipment_variant_suppresses_unassigned_warning()
+    {
+        var config = new ProfileConfiguration();
+        config.Rules.Set("UsePartyManagerRoleDefaults", true);
+        config.Rules.Set("ShockInfantryFormation", 5);
+        var troop = Troop("mixed", "LightInfantry", "ShockInfantry");
+        Assert.Equal(AssignmentRuleSource.WeaponRoleSetting, ProfileCoverage.Resolve(config, troop).Source);
+        Assert.Empty(ProfileLoadReport.Create(config, new[] { troop }).Messages);
+    }
+
+    [Fact]
+    public void Blank_is_quiet_and_absent_troops_are_not_reported_as_unavailable()
+    {
+        Assert.Empty(ProfileLoadReport.Create(new ProfileConfiguration(), new[] { Troop("recruit", "LightInfantry") }).Messages);
+        var config = new ProfileConfiguration(); config.Assignments["not_in_party"] = 4;
+        Assert.Empty(ProfileLoadReport.Create(config, Array.Empty<ProfileTroopCoverage>(), _ => true).Messages);
+        Assert.Single(ProfileLoadReport.Create(config, Array.Empty<ProfileTroopCoverage>(), _ => false).Messages);
+    }
+
+    [Fact]
+    public void Disabled_rules_are_explained_once_and_invalid_destinations_block_loading()
+    {
+        var config = new ProfileConfiguration();
+        config.DeploymentPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 0, 4 });
+        config.Rules.Set("ShowAdvancedFormationEditor", false);
+        Assert.Single(ProfileLoadReport.Create(config, new[] { Troop("recruit", "LightInfantry") }).Messages);
+        config.Assignments["bad"] = 9;
+        Assert.False(ProfileLoadReport.Create(config, Array.Empty<ProfileTroopCoverage>()).CanApply);
+    }
+
+    [Fact]
+    public void Zero_targets_and_weight_entries_do_not_create_false_local_edits()
+    {
+        var state = new CampaignProfileState();
+        var plan = TroopDeploymentPlan.CreateCustom(); plan.FormationTargets[0] = 4; plan.FormationTargets[4] = 0;
+        state.LoadedSnapshot.DeploymentPlans["recruit"] = plan;
+        state.Working = state.LoadedSnapshot.Clone();
+        state.Working.DeploymentPlans["recruit"].FormationTargets.Remove(4);
+        Assert.False(state.HasLocalEdits);
+    }
+
+    [Fact]
+    public void Disabled_weapon_rules_are_explained_without_spamming_affected_troop_types()
+    {
+        var config = new ProfileConfiguration(); config.Rules.Set("ShockInfantryFormation", 5);
+        var report = ProfileLoadReport.Create(config, new[] { Troop("a", "ShockInfantry"), Troop("b", "ShockInfantry") });
+        Assert.Single(report.Messages);
+        Assert.Contains("disabled", report.Messages[0]);
+    }
+
+    [Fact]
+    public void Battle_snapshot_is_isolated_and_only_changed_groups_get_proportion_overrides()
+    {
+        var config = new ProfileConfiguration(); config.Assignments["recruit"] = 0;
+        var battle = new BattleProfileContext(config, "Field army");
+        config.Assignments["recruit"] = 5;
+        Assert.Equal(0, battle.Configuration.Assignments["recruit"]);
+        battle.SetBaseline(new() { ["recruit"] = new() { [0] = 10 }, ["archer"] = new() { [1] = 8 } });
+        battle.CaptureManualChanges(new() { ["recruit"] = new() { [0] = 2, [4] = 8 }, ["archer"] = new() { [1] = 8 } });
+        Assert.Single(battle.ReinforcementProportions);
+        Assert.Equal(4, battle.ResolveOverride("recruit", new Dictionary<int, int> { [0] = 2, [4] = 4 }));
+        Assert.Null(battle.ResolveOverride("archer", new Dictionary<int, int>()));
+        var undo = battle.Clone();
+        battle.Configuration.Assignments["recruit"] = 7;
+        Assert.Equal(0, undo.Configuration.Assignments["recruit"]);
+    }
+
+    private static ProfileTroopCoverage Troop(string id, params string[] roles) => new() { TroopId = id, Name = id, Count = 20, NativeFormation = 0, PossibleRoles = roles };
+    public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
+}

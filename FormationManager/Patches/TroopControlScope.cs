@@ -1,14 +1,12 @@
-using HarmonyLib;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 
 namespace FormationManager.Patches
 {
     /// <summary>
-    /// Limits Formation Manager to regular troops from the player's party unless
-    /// the user has deliberately opted into a matching allied troop class.
+    /// Regular troops in an army the player natively commands in full. Team side
+    /// or clan membership alone never authorizes formation management.
     /// </summary>
     internal static class TroopControlScope
     {
@@ -20,39 +18,10 @@ namespace FormationManager.Patches
             if (agent == null || !agent.IsHuman || agent.IsMount || agent.IsMainAgent || !IsEligibleTroop(agent.Character))
                 return false;
 
-            if (agent.Team == null || !agent.Team.IsPlayerTeam)
+            if (agent.Team == null || !agent.Team.IsPlayerTeam || !MissionGuards.HasFullPlayerCommand(agent.Mission))
                 return false;
-
-            if (IsFromMainParty(agent))
-                return true;
-
-            return IsAlliedClassEnabled(agent.Character!.DefaultFormationClass, settings);
+            return true;
         }
 
-        private static bool IsAlliedClassEnabled(FormationClass formationClass, Settings settings)
-        {
-            switch (formationClass)
-            {
-                case FormationClass.Ranged:
-                    return settings.ManageAlliedRanged;
-                case FormationClass.HorseArcher:
-                    return settings.ManageAlliedHorseArchers;
-                case FormationClass.Cavalry:
-                case FormationClass.LightCavalry:
-                case FormationClass.HeavyCavalry:
-                    return settings.ManageAlliedCavalry;
-                default:
-                    return settings.ManageAlliedInfantry;
-            }
-        }
-
-        private static bool IsFromMainParty(Agent agent)
-        {
-            object? origin = agent.Origin;
-            object? originParty = origin == null
-                ? null
-                : AccessTools.Property(origin.GetType(), "Party")?.GetValue(origin);
-            return originParty != null && ReferenceEquals(originParty, MobileParty.MainParty?.Party);
-        }
     }
 }

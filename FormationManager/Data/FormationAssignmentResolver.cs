@@ -4,6 +4,7 @@ using System.Linq;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 using TroopClassifier;
+using FormationManager.Patches;
 
 namespace FormationManager.Data
 {
@@ -15,7 +16,7 @@ namespace FormationManager.Data
     internal static class FormationAssignmentResolver
     {
         public static bool HasCustomDefaults(Settings? settings)
-            => FormationAssignmentStore.HasAnyAssignments || FormationAssignmentStore.HasAnyRoleAssignments || HasConfiguredDefaultFormations(settings);
+            => ProfileManager.ActiveConfiguration.HasPlacementRules || ProfileManager.Battle?.ReinforcementProportions.Count > 0;
 
         /// <summary>
         /// Returns only formations explicitly active in the troop's plan. For a
@@ -68,7 +69,12 @@ namespace FormationManager.Data
 
         public static int ResolveFormationIndex(Agent? agent, BasicCharacterObject character, Settings? settings)
         {
-            var source = GetAssignmentSource(character, settings, out var deploymentPlan, out _, out _);
+            if (agent != null && ProfileManager.Battle != null && TroopControlScope.ShouldManage(agent, settings!))
+            {
+                int? observed = OobProfileSession.ResolveReinforcementOverride(agent);
+                if (observed.HasValue) return observed.Value;
+            }
+            var source = GetAssignmentSource(character, settings, out var deploymentPlan, out _, out _, agent);
             if (source == FormationAssignmentSource.AdvancedPerTroop && deploymentPlan!.Mode == TroopDeploymentPlanMode.Custom)
             {
                 GetCustomPlanEntries(deploymentPlan, out var targets, out var weights);
@@ -80,14 +86,15 @@ namespace FormationManager.Data
                     GetDefaultFormationIndex(agent, character, settings));
             }
 
-            if (TryGetEvenSplitTargets(character, out int[] evenTargets, settings))
+            if (TryGetEvenSplitTargets(character, out int[] evenTargets, settings, agent))
             {
                 if (agent == null)
                     return evenTargets[0];
-
-                int evenAgentIndex = agent.Index == int.MinValue ? 0 : Math.Abs(agent.Index);
-                return evenTargets[evenAgentIndex % evenTargets.Length];
+                var liveCounts = GetCurrentTroopFormationCounts(agent, character, source == FormationAssignmentSource.Role);
+                return FormationPlanAllocator.SelectReinforcementFormationIndex(new Dictionary<int, int>(), evenTargets.ToDictionary(i => i, _ => 1), liveCounts, evenTargets[0]);
             }
+
+            if (source == FormationAssignmentSource.Role) return GetDefaultFormationIndex(agent, character, settings);
 
             int[] formationIndices = GetActivePlanFormationIndices(character, settings);
             if (formationIndices.Length == 0)
@@ -106,10 +113,28 @@ namespace FormationManager.Data
         public static int GetDefaultFormationIndex(BasicCharacterObject character, Settings? settings)
             => GetDefaultFormationIndex(null, character, settings);
 
+        public static AssignmentResolution ResolveWithSource(Agent? agent, BasicCharacterObject character, Settings? settings)
+        {
+            if (agent != null && settings != null && TroopControlScope.ShouldManage(agent, settings))
+            {
+                int? observed = OobProfileSession.ResolveReinforcementOverride(agent);
+                if (observed.HasValue)
+                    return new AssignmentResolution(AssignmentRuleSource.ManualDeploymentOverride, "Temporary manual OOB proportions", observed.Value);
+            }
+            var role = agent != null && settings?.UseSpawnedEquipmentClassification == true ? OobProfileSession.RoleOf(agent) : TroopRoleClassifier.Classify(character);
+            var source = ProfileCoverage.Resolve(ProfileManager.ActiveConfiguration, new ProfileTroopCoverage
+            {
+                TroopId = character.StringId, NativeFormation = GetVanillaFormationIndex(character.DefaultFormationClass), PossibleRoles = new[] { role.ToString() }
+            });
+            return new AssignmentResolution(source.Source, source.Detail, ResolveFormationIndex(agent, character, settings));
+        }
+
         public static int GetDefaultFormationIndex(Agent? agent, BasicCharacterObject character, Settings? settings)
         {
             if (character == null)
                 return 0;
+            if (!ProfileManager.ActiveConfiguration.HasPlacementRules)
+                return GetVanillaFormationIndex(character.DefaultFormationClass);
 
             if (TryGetConfiguredDefaultFormationIndex(agent, character, settings, out int formationIndex))
                 return formationIndex;
@@ -125,13 +150,13 @@ namespace FormationManager.Data
                 : 0;
         }
 
-        public static bool TryGetEvenSplitTargets(BasicCharacterObject character, out int[] formationIndices, Settings? settings = null)
+        public static bool TryGetEvenSplitTargets(BasicCharacterObject character, out int[] formationIndices, Settings? settings = null, Agent? agent = null)
         {
             formationIndices = Array.Empty<int>();
             if (character == null)
                 return false;
 
-            var source = GetAssignmentSource(character, settings, out var deploymentPlan, out var legacyAssignments, out var roleAssignments);
+            var source = GetAssignmentSource(character, settings, out var deploymentPlan, out var legacyAssignments, out var roleAssignments, agent);
             if (source == FormationAssignmentSource.AdvancedPerTroop)
             {
                 if (deploymentPlan!.Mode == TroopDeploymentPlanMode.Even)
@@ -259,7 +284,8 @@ namespace FormationManager.Data
             Settings? settings,
             out TroopDeploymentPlan? deploymentPlan,
             out int[] explicitAssignments,
-            out int[] roleAssignments)
+            out int[] roleAssignments,
+            Agent? agent = null)
         {
             deploymentPlan = null;
             if (AdvancedPlansEnabled(settings))
@@ -269,7 +295,7 @@ namespace FormationManager.Data
             bool hasHigherPrioritySource = deploymentPlan != null || explicitAssignments.Length > 0;
             roleAssignments = hasHigherPrioritySource
                 ? Array.Empty<int>()
-                : FormationAssignmentStore.GetRoleAssignments(TroopRoleClassifier.Classify(character));
+                : FormationAssignmentStore.GetRoleAssignments(agent != null && settings?.UseSpawnedEquipmentClassification == true ? OobProfileSession.RoleOf(agent) : TroopRoleClassifier.Classify(character));
             return FormationAssignmentPrecedence.Select(deploymentPlan != null, explicitAssignments.Length > 0, roleAssignments.Length > 0);
         }
 
@@ -286,7 +312,7 @@ namespace FormationManager.Data
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
         }
 
-        private static Dictionary<int, int> GetCurrentTroopFormationCounts(Agent? reinforcement, BasicCharacterObject character)
+        private static Dictionary<int, int> GetCurrentTroopFormationCounts(Agent? reinforcement, BasicCharacterObject character, bool sameRoleOnly = false)
         {
             var counts = new Dictionary<int, int>();
             var team = reinforcement?.Team;
@@ -296,10 +322,13 @@ namespace FormationManager.Data
             foreach (Agent activeAgent in team.ActiveAgents)
             {
                 if ((ReferenceEquals(activeAgent, reinforcement) || (reinforcement != null && activeAgent.Index == reinforcement.Index)) ||
+                    Settings.Instance == null || !Patches.TroopControlScope.ShouldManage(activeAgent, Settings.Instance) ||
                     activeAgent.Character == null ||
                     !string.Equals(activeAgent.Character.StringId, character.StringId, StringComparison.Ordinal) ||
                     activeAgent.Formation == null || !FormationPlanNormalizer.IsValidFormationIndex(activeAgent.Formation.Index))
                     continue;
+
+                if (sameRoleOnly && Settings.Instance.UseSpawnedEquipmentClassification && reinforcement != null && OobProfileSession.RoleOf(activeAgent) != OobProfileSession.RoleOf(reinforcement)) continue;
 
                 int index = activeAgent.Formation.Index;
                 counts[index] = counts.TryGetValue(index, out int existing) ? existing + 1 : 1;
@@ -324,10 +353,11 @@ namespace FormationManager.Data
 
         internal static bool UsesAgentRoleDefaults(BasicCharacterObject character, Settings? settings)
         {
-            if (character == null || settings?.UsePartyManagerRoleDefaults != true || settings.UseSpawnedEquipmentClassification != true)
+            if (character == null || settings?.UseSpawnedEquipmentClassification != true)
                 return false;
-
-            return GetActivePlanFormationIndices(character, settings).Length == 0;
+            if ((AdvancedPlansEnabled(settings) && FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out _)) || FormationAssignmentStore.GetAssignments(character.StringId).Length > 0)
+                return false;
+            return settings.UsePartyManagerRoleDefaults || FormationAssignmentStore.HasAnyRoleAssignments;
         }
 
         private static bool TryGetConfiguredDefaultFormationIndex(Agent? agent, BasicCharacterObject character, Settings? settings, out int formationIndex)
@@ -337,7 +367,7 @@ namespace FormationManager.Data
                 return false;
 
             TroopRole role = settings.UseSpawnedEquipmentClassification && agent != null
-                ? TroopRoleClassifier.Classify(agent)
+                ? OobProfileSession.RoleOf(agent)
                 : TroopRoleClassifier.Classify(character);
             int[] roleAssignments = FormationAssignmentStore.GetRoleAssignments(role);
             if (roleAssignments.Length > 0)
@@ -386,7 +416,7 @@ namespace FormationManager.Data
                 case FormationClass.Ranged:
                     return settings?.ArcherFormation ?? 0;
                 case FormationClass.HorseArcher:
-                    return settings?.CavalryFormation ?? 0;
+                    return settings?.HorseArcherRoleFormation ?? 4;
                 case FormationClass.Cavalry:
                 case FormationClass.LightCavalry:
                 case FormationClass.HeavyCavalry:

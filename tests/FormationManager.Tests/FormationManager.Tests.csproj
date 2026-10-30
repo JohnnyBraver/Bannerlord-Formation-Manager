@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="Xunit" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
@@ -21,5 +22,10 @@
     <Compile Include="..\..\FormationManager\Data\FormationAssignmentPrecedence.cs" Link="Data\FormationAssignmentPrecedence.cs" />
     <Compile Include="..\..\FormationManager\Data\FormationPlanAllocator.cs" Link="Data\FormationPlanAllocator.cs" />
     <Compile Include="..\..\FormationManager\Data\TroopDeploymentPlan.cs" Link="Data\TroopDeploymentPlan.cs" />
+    <Compile Include="..\..\FormationManager\Data\ProfileModels.cs" Link="Data\ProfileModels.cs" />
+    <Compile Include="..\..\FormationManager\Data\ProfileRepository.cs" Link="Data\ProfileRepository.cs" />
+    <Compile Include="..\..\FormationManager\Data\ProfileLoadReport.cs" Link="Data\ProfileLoadReport.cs" />
+    <Compile Include="..\..\FormationManager\Data\BattleProfileContext.cs" Link="Data\BattleProfileContext.cs" />
+    <Reference Include="Newtonsoft.Json"><HintPath>E:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord\bin\Win64_Shipping_Client\Newtonsoft.Json.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

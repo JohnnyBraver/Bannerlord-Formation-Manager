@@ -86,6 +86,8 @@ namespace FormationManager
         protected override void OnGameStart(Game game, IGameStarter gameStarter)
         {
             base.OnGameStart(game, gameStarter);
+            if (game.GameType is Campaign && gameStarter is CampaignGameStarter campaignStarter)
+                campaignStarter.AddBehavior(new ProfileCampaignBehavior());
 
             // Natively register our custom BattleInitializationModel decorator
             try
@@ -112,9 +114,7 @@ namespace FormationManager
             base.OnGameLoaded(game, initializerObject);
             if (game.GameType is Campaign)
             {
-                var hero = TaleWorlds.CampaignSystem.Hero.MainHero;
-                if (hero != null)
-                    FormationAssignmentStore.Load(hero.StringId);
+                ProfileManager.ActivateCampaign();
             }
         }
 
@@ -133,7 +133,7 @@ namespace FormationManager
         public override void OnGameEnd(Game game)
         {
             base.OnGameEnd(game);
-            FormationAssignmentStore.Save();
+            ProfileManager.EndCampaign();
         }
     }
 }

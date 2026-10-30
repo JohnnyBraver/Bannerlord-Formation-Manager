@@ -10,11 +10,18 @@ namespace FormationManager.Patches
 
         private float _elapsedSinceScan;
 
+        protected override void OnEndMission()
+        {
+            ProfileManager.EndBattle(Mission);
+            OobProfileSession.Clear();
+            base.OnEndMission();
+        }
+
         public override MissionBehaviorType BehaviorType => MissionBehaviorType.Other;
 
         public override void OnMissionTick(float dt)
         {
-            if (!MissionGuards.IsCurrentBattleMission())
+            if (!MissionGuards.IsCurrentBattleMission() || !MissionGuards.HasFullPlayerCommand(Mission))
                 return;
 
             var settings = Settings.Instance;
@@ -31,7 +38,7 @@ namespace FormationManager.Patches
 
         public override void OnAgentDismount(Agent agent)
         {
-            if (!MissionGuards.IsCurrentBattleMission())
+            if (!MissionGuards.IsCurrentBattleMission() || !MissionGuards.HasFullPlayerCommand(Mission))
                 return;
 
             ReassignAgent(agent, "dismount");
@@ -39,7 +46,7 @@ namespace FormationManager.Patches
 
         public override void OnAgentMount(Agent agent)
         {
-            if (!MissionGuards.IsCurrentBattleMission())
+            if (!MissionGuards.IsCurrentBattleMission() || !MissionGuards.HasFullPlayerCommand(Mission))
                 return;
 
             ReassignAgent(agent, "mount");

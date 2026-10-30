@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FormationManager.Data;
+using HarmonyLib;
+using TaleWorlds.Core;
+using TaleWorlds.MountAndBlade;
+using TaleWorlds.MountAndBlade.ViewModelCollection.OrderOfBattle;
+using TroopClassifier;
+
+namespace FormationManager.Patches
+{
+    internal static class OobProfileSession
+    {
+        private static DeploymentSnapshot? _undo;
+        private static Mission? _roleMission;
+        private static readonly Dictionary<Agent, (BasicCharacterObject Character, bool Mounted, bool Spawned, TroopRole Role)> RoleCache = new();
+        public static bool CanUndo => _undo != null && _undo.Mission == Mission.Current;
+
+        public static void Clear() { _undo = null; _roleMission = null; RoleCache.Clear(); }
+
+        public static TroopRole RoleOf(Agent agent)
+        {
+            if (_roleMission != agent.Mission) { RoleCache.Clear(); _roleMission = agent.Mission; }
+            bool spawned = Settings.Instance?.UseSpawnedEquipmentClassification == true;
+            if (RoleCache.TryGetValue(agent, out var cached) && cached.Character == agent.Character && cached.Mounted == agent.HasMount && cached.Spawned == spawned) return cached.Role;
+            TroopRole role = spawned ? TroopRoleClassifier.Classify(agent) : TroopRoleClassifier.Classify(agent.Character);
+            RoleCache[agent] = (agent.Character, agent.HasMount, spawned, role);
+            return role;
+        }
+
+        public static string GroupKey(Agent agent)
+        {
+            return agent.Character.StringId + "\u001f" + RoleOf(agent);
+        }
+
+        public static Dictionary<string, Dictionary<int, int>> Distribution()
+        {
+            var result = new Dictionary<string, Dictionary<int, int>>();
+            var settings = Settings.Instance;
+            var team = Mission.Current?.PlayerTeam;
+            if (settings == null || team == null) return result;
+            foreach (var agent in team.ActiveAgents.Where(a => TroopControlScope.ShouldManage(a, settings) && a.Formation != null))
+            {
+                string key = GroupKey(agent);
+                if (!result.TryGetValue(key, out var counts)) result[key] = counts = new Dictionary<int, int>();
+                int slot = agent.Formation.Index;
+                counts[slot] = counts.TryGetValue(slot, out int count) ? count + 1 : 1;
+            }
+            return result;
+        }
+
+        public static void RecordBaseline() => ProfileManager.Battle?.SetBaseline(Distribution());
+        public static bool HasManualChanges => ProfileManager.Battle?.HasDistributionChanges(Distribution()) == true;
+        public static void CaptureManualChanges() => ProfileManager.Battle?.CaptureManualChanges(Distribution());
+
+        public static int? ResolveReinforcementOverride(Agent reinforcement)
+        {
+            var context = ProfileManager.Battle;
+            if (context == null || Settings.Instance == null) return null;
+            string key = GroupKey(reinforcement);
+            if (!context.ReinforcementProportions.ContainsKey(key)) return null;
+            var counts = new Dictionary<int, int>();
+            foreach (var agent in reinforcement.Team.ActiveAgents)
+            {
+                if (agent == reinforcement || agent.Formation == null || !TroopControlScope.ShouldManage(agent, Settings.Instance) || GroupKey(agent) != key) continue;
+                int index = agent.Formation.Index;
+                counts[index] = counts.TryGetValue(index, out int count) ? count + 1 : 1;
+            }
+            return context.ResolveOverride(key, counts);
+        }
+
+        public static void ApplyInitial(OrderOfBattleVM viewModel)
+        {
+            var before = new DeploymentSnapshot(viewModel);
+            try
+            {
+                OrderOfBattleVMInitializePatch.ApplyCurrent(viewModel);
+                before.RestoreOrders();
+                RecordBaseline();
+            }
+            catch
+            {
+                before.Restore(viewModel);
+                RecordBaseline();
+                throw;
+            }
+        }
+
+        public static void Apply(OrderOfBattleVM viewModel, string? profileId, string name)
+        {
+            RequireDeploymentCommand();
+            var before = new DeploymentSnapshot(viewModel);
+            var context = new BattleProfileContext(ProfileManager.GetProfile(profileId), name);
+            try
+            {
+                ProfileManager.SetBattle(Mission.Current, context);
+                OrderOfBattleVMInitializePatch.ApplyCurrent(viewModel);
+                before.RestoreOrders();
+                RecordBaseline();
+                _undo = before;
+            }
+            catch
+            {
+                before.Restore(viewModel);
+                throw;
+            }
+        }
+
+        public static void Undo(OrderOfBattleVM viewModel)
+        {
+            RequireDeploymentCommand();
+            if (!CanUndo) return;
+            var previous = _undo!;
+            previous.Restore(viewModel);
+            _undo = null;
+        }
+
+        private static void RequireDeploymentCommand()
+        {
+            if (Mission.Current?.Mode != MissionMode.Deployment || !MissionGuards.HasFullPlayerCommand(Mission.Current) || Settings.Instance?.ModEnabled != true)
+                throw new InvalidOperationException("Formation profiles require native full OOB command during deployment.");
+        }
+
+        private sealed class DeploymentSnapshot
+        {
+            public Mission Mission { get; }
+            private readonly BattleProfileContext _context;
+            private readonly Dictionary<Agent, Formation> _members;
+            private readonly Dictionary<int, DeploymentFormationClass> _cards = new();
+            private readonly Dictionary<int, FormationOrders> _orders = new();
+            private readonly Dictionary<int, (int Weight, bool Locked)[]> _weights = new();
+
+            public DeploymentSnapshot(OrderOfBattleVM viewModel)
+            {
+                Mission = Mission.Current;
+                _context = ProfileManager.EnsureBattle(Mission).Clone();
+                _members = Mission.PlayerTeam.ActiveAgents.Where(a => a.IsHuman && a.Formation != null).ToDictionary(a => a, a => a.Formation);
+                foreach (var item in viewModel.FormationsFirstHalf.Concat(viewModel.FormationsSecondHalf))
+                {
+                    if (item.Formation == null) continue;
+                    int index = item.Formation.Index;
+                    Enum.TryParse(item.FormationClassSelector.SelectedItem?.FormationClass.ToString(), out DeploymentFormationClass card);
+                    _cards[index] = card;
+                    _weights[index] = item.Classes.Select(c => (c.Weight, c.IsLocked)).ToArray();
+                    _orders[index] = new FormationOrders(item.Formation);
+                }
+            }
+
+            public void RestoreOrders()
+            {
+                foreach (var entry in _orders)
+                {
+                    var formation = Mission.PlayerTeam.GetFormation((FormationClass)entry.Key);
+                    entry.Value.Restore(formation);
+                }
+            }
+
+            public void Restore(OrderOfBattleVM viewModel)
+            {
+                ProfileManager.SetBattle(Mission, _context.Clone());
+                // Restore the actual native selections, including Unset cards,
+                // without the default-seeding patch substituting profile rules.
+                OrderOfBattleDefaultSession.Complete();
+                try
+                {
+                    foreach (var item in viewModel.FormationsFirstHalf.Concat(viewModel.FormationsSecondHalf))
+                    {
+                        if (item.Formation == null || !_cards.TryGetValue(item.Formation.Index, out var card)) continue;
+                        item.RefreshFormation(item.Formation, card, card != DeploymentFormationClass.Unset);
+                        var weights = _weights[item.Formation.Index];
+                        for (int i = 0; i < item.Classes.Count && i < weights.Length; i++)
+                        {
+                            item.Classes[i].SetWeightAdjustmentLock(false);
+                            item.Classes[i].IsLocked = false;
+                            item.Classes[i].Weight = weights[i].Weight;
+                            item.Classes[i].SetWeightAdjustmentLock(weights[i].Locked);
+                            item.Classes[i].IsLocked = weights[i].Locked;
+                        }
+                    }
+                    foreach (var pair in _members)
+                        if (pair.Key.IsActive() && pair.Key.Mission == Mission && pair.Key.Formation != pair.Value) pair.Key.Formation = pair.Value;
+                    foreach (var item in viewModel.FormationsFirstHalf.Concat(viewModel.FormationsSecondHalf)) item.OnSizeChanged();
+                    RestoreOrders();
+                }
+                finally { OrderOfBattleDefaultSession.Complete(); }
+            }
+        }
+
+        private sealed class FormationOrders
+        {
+            private readonly MovementOrder _movement;
+            private readonly bool _hasPosition;
+            private readonly FacingOrder _facing;
+            private readonly ArrangementOrder _arrangement;
+            private readonly FormOrder _form;
+            private readonly RidingOrder _riding;
+            private readonly FiringOrder _firing;
+
+            public FormationOrders(Formation formation)
+            {
+                // MovementOrder is not a property in the native API. Copy the
+                // readonly reference so later native redistribution cannot alter it.
+                _movement = formation.GetReadonlyMovementOrderReference();
+                _hasPosition = formation.OrderPositionIsValid;
+                _facing = formation.FacingOrder;
+                _arrangement = formation.ArrangementOrder;
+                _form = formation.FormOrder;
+                _riding = formation.RidingOrder;
+                _firing = formation.FiringOrder;
+            }
+
+            public void Restore(Formation formation)
+            {
+                formation.SetArrangementOrder(_arrangement);
+                formation.SetFormOrder(_form);
+                if (_hasPosition) formation.SetMovementOrder(_movement);
+                formation.SetFacingOrder(_facing);
+                formation.SetRidingOrder(_riding);
+                formation.SetFiringOrder(_firing);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(OrderOfBattleVM), "ExecuteBeginMission")]
+    internal static class OobProfileFinalizePatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix()
+        {
+            if (UI.ProfileDialogVM.Active?.IsOpen == true) return false;
+            if (MissionGuards.HasFullPlayerCommand(Mission.Current)) OobProfileSession.CaptureManualChanges();
+            return true;
+        }
+    }
+}

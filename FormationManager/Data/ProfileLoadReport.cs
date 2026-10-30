@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace FormationManager.Data
+{
+    public enum AssignmentRuleSource { NativeFallback, TroopAssignment, AdvancedPlan, RolePlan, WeaponRoleSetting, NativeClassSetting, ManualDeploymentOverride }
+
+    public sealed class AssignmentResolution
+    {
+        public AssignmentRuleSource Source { get; }
+        public string Detail { get; }
+        public int? FormationIndex { get; }
+        public bool IsCovered => Source != AssignmentRuleSource.NativeFallback;
+        public AssignmentResolution(AssignmentRuleSource source, string detail, int? formationIndex = null) { Source = source; Detail = detail; FormationIndex = formationIndex; }
+    }
+
+    public sealed class ProfileTroopCoverage
+    {
+        public string TroopId { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public int Count { get; set; }
+        public int NativeFormation { get; set; }
+        public string[] PossibleRoles { get; set; } = Array.Empty<string>();
+    }
+
+    public static class ProfileCoverage
+    {
+        public static readonly IReadOnlyDictionary<string, string> RoleSettings = new Dictionary<string, string>
+        {
+            ["LightInfantry"] = "LightInfantryFormation", ["ShieldInfantry"] = "ShieldInfantryFormation",
+            ["ShockInfantry"] = "ShockInfantryFormation", ["PikeInfantry"] = "PikeInfantryFormation",
+            ["SpearInfantry"] = "SpearInfantryFormation", ["Skirmisher"] = "SkirmisherFormation",
+            ["FootArcher"] = "FootArcherFormation", ["Crossbowman"] = "CrossbowmanFormation",
+            ["MeleeCavalry"] = "MeleeCavalryRoleFormation", ["HorseArcher"] = "HorseArcherRoleFormation",
+            ["MountedSkirmisher"] = "MountedSkirmisherFormation"
+        };
+
+        public static AssignmentResolution Resolve(ProfileConfiguration config, ProfileTroopCoverage troop)
+        {
+            if (config.Rules.Get<bool>("ShowAdvancedFormationEditor") && config.DeploymentPlans.TryGetValue(troop.TroopId, out var plan) && plan.IsValid())
+                return new AssignmentResolution(AssignmentRuleSource.AdvancedPlan, "Advanced troop plan");
+            if ((config.Assignments.TryGetValue(troop.TroopId, out int slot) && FormationPlanNormalizer.IsValidFormationIndex(slot)) ||
+                (config.SecondaryAssignments.TryGetValue(troop.TroopId, out slot) && FormationPlanNormalizer.IsValidFormationIndex(slot)))
+                return new AssignmentResolution(AssignmentRuleSource.TroopAssignment, "Explicit troop assignment");
+            foreach (string role in troop.PossibleRoles)
+            {
+                if (config.RoleAssignments.TryGetValue(role, out var assignment))
+                {
+                    var slots = assignment.FormationIndices ?? new List<int> { assignment.PrimaryFormation, assignment.SecondaryFormation };
+                    if (slots.Any(FormationPlanNormalizer.IsValidFormationIndex))
+                        return new AssignmentResolution(AssignmentRuleSource.RolePlan, role + " rule");
+                }
+                if (config.Rules.Get<bool>("UsePartyManagerRoleDefaults") && RoleSettings.TryGetValue(role, out var setting))
+                {
+                    int target = config.Rules.Get<int>(setting);
+                    if (target >= 1 && target <= 8 && (config.Rules.IsCustom(setting) || target - 1 != troop.NativeFormation))
+                        return new AssignmentResolution(AssignmentRuleSource.WeaponRoleSetting, role + " weapon/role setting");
+                }
+            }
+            if (!config.Rules.Get<bool>("UsePartyManagerRoleDefaults"))
+            {
+                string setting = troop.NativeFormation == 1 ? "ArcherFormation" : troop.NativeFormation == 2 ? "CavalryFormation" :
+                    troop.NativeFormation == 3 ? "HorseArcherRoleFormation" : "InfantryFormation";
+                int target = config.Rules.Get<int>(setting);
+                if (config.Rules.IsCustom(setting) && target >= 1 && target <= 8)
+                    return new AssignmentResolution(AssignmentRuleSource.NativeClassSetting, "Custom native-class placement");
+            }
+            return new AssignmentResolution(AssignmentRuleSource.NativeFallback, "Will use default placement");
+        }
+    }
+
+    public sealed class ProfileLoadReport
+    {
+        public List<string> Messages { get; } = new();
+        public bool CanApply { get; private set; } = true;
+
+        public static ProfileLoadReport Create(ProfileConfiguration config, IEnumerable<ProfileTroopCoverage> troops, Func<string, bool>? definitionExists = null)
+        {
+            var report = new ProfileLoadReport();
+            if (config.IsBlank) return report;
+            foreach (var pair in config.Assignments.Concat(config.SecondaryAssignments))
+                if (!FormationPlanNormalizer.IsValidFormationIndex(pair.Value)) report.Invalid("Invalid formation for " + pair.Key);
+            foreach (var pair in config.DeploymentPlans)
+            {
+                var plan = pair.Value;
+                if (!Enum.IsDefined(typeof(TroopDeploymentPlanMode), plan.Mode) || !plan.IsValid() || plan.FormationTargets.Concat(plan.FormationWeights).Any(p => !FormationPlanNormalizer.IsValidFormationIndex(p.Key) || p.Value < 0) ||
+                    plan.FormationIndices.Any(i => !FormationPlanNormalizer.IsValidFormationIndex(i)))
+                    report.Invalid("Invalid advanced plan for " + pair.Key);
+            }
+            foreach (var pair in config.Rules.Values)
+            {
+                if (!FormationRuleSettings.Defaults.ContainsKey(pair.Key)) { report.Messages.Add("Unavailable rule setting: " + pair.Key); continue; }
+                bool slot = pair.Key.EndsWith("Formation", StringComparison.Ordinal);
+                if (slot ? pair.Value < 1 || pair.Value > 8 : pair.Value < 0 || pair.Value > 1)
+                    report.Invalid("Invalid value for " + pair.Key);
+            }
+            foreach (var pair in config.RoleAssignments)
+            {
+                if (!ProfileCoverage.RoleSettings.ContainsKey(pair.Key)) { report.Messages.Add("Unavailable role: " + pair.Key); continue; }
+                if (pair.Value.FormationIndices?.Any(i => !FormationPlanNormalizer.IsValidFormationIndex(i)) == true)
+                    report.Invalid("Invalid formation in " + pair.Key + " rule");
+                if ((pair.Value.PrimaryFormation != -1 && !FormationPlanNormalizer.IsValidFormationIndex(pair.Value.PrimaryFormation)) ||
+                    (pair.Value.SecondaryFormation != -1 && !FormationPlanNormalizer.IsValidFormationIndex(pair.Value.SecondaryFormation)))
+                    report.Invalid("Invalid legacy formation in " + pair.Key + " rule");
+            }
+            bool advancedOff = !config.Rules.Get<bool>("ShowAdvancedFormationEditor");
+            bool rolesOff = !config.Rules.Get<bool>("UsePartyManagerRoleDefaults") && ProfileCoverage.RoleSettings.Values.Any(config.Rules.IsCustom);
+            if (advancedOff && (config.DeploymentPlans.Count > 0 || config.PausedDeploymentPlans.Count > 0))
+                report.Messages.Add("Advanced plans are disabled. Stored advanced plans will not be applied.");
+            if (rolesOff) report.Messages.Add("Custom weapon/role defaults are disabled. Explicit troop and role plans can still apply.");
+            foreach (var troop in troops.OrderBy(t => t.Name, StringComparer.CurrentCulture))
+            {
+                if (advancedOff && (config.DeploymentPlans.ContainsKey(troop.TroopId) || config.PausedDeploymentPlans.ContainsKey(troop.TroopId))) continue;
+                if (rolesOff && troop.PossibleRoles.Any(role => ProfileCoverage.RoleSettings.TryGetValue(role, out var key) && config.Rules.IsCustom(key))) continue;
+                if (!ProfileCoverage.Resolve(config, troop).IsCovered)
+                    report.Messages.Add($"Default placement: {troop.Name} ({troop.Count})");
+            }
+            if (definitionExists != null)
+                foreach (string id in config.Assignments.Keys.Concat(config.SecondaryAssignments.Keys).Concat(config.DeploymentPlans.Keys).Distinct().OrderBy(id => id))
+                    if (!definitionExists(id)) report.Messages.Add("Unavailable troop definition: " + id + ". Its rule is retained.");
+            return report;
+        }
+
+        private void Invalid(string message) { CanApply = false; Messages.Add(message); }
+    }
+}

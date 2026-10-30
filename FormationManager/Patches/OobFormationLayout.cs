@@ -5,6 +5,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
+using TroopClassifier;
 
 namespace FormationManager.Patches
 {
@@ -67,16 +68,22 @@ namespace FormationManager.Patches
             // Explicit troop plans remain stack-level and take precedence.
             if (FormationAssignmentResolver.UsesAgentRoleDefaults(character, settings))
             {
-                foreach (Agent agent in agents)
+                foreach (var roleGroup in agents.GroupBy(OobProfileSession.RoleOf))
                 {
-                    int formationIndex = FormationAssignmentResolver.GetDefaultFormationIndex(agent, character, settings);
-                    _agentFormationIndices[agent.Index] = formationIndex;
-                    _formationCounts[formationIndex]++;
-
-                    var deploymentClass = RefreshFormationPatch.MapToDeploymentClass(agent);
-                    int classIndex = (int)deploymentClass;
-                    if (deploymentClass != DeploymentFormationClass.Unset && classIndex >= 0 && classIndex < 7)
-                        _formationClassCounts[formationIndex, classIndex]++;
+                    var groupAgents = roleGroup.ToList();
+                    int[] slots = FormationAssignmentStore.GetRoleAssignments(roleGroup.Key);
+                    if (slots.Length == 0) slots = new[] { FormationAssignmentResolver.GetDefaultFormationIndex(groupAgents[0], character, settings) };
+                    var counts = FormationPlanAllocator.AllocateEvenly(slots, groupAgents.Count, CreateRemainderStrategy(slots.Select(i => "role:" + roleGroup.Key + ":" + i)));
+                    int offset = 0;
+                    foreach (var count in counts.OrderBy(p => p.Key))
+                        for (int i = 0; i < count.Value; i++)
+                        {
+                            Agent agent = groupAgents[offset++];
+                            _agentFormationIndices[agent.Index] = count.Key;
+                            _formationCounts[count.Key]++;
+                            int classIndex = (int)RefreshFormationPatch.MapToDeploymentClass(agent);
+                            if (classIndex >= 0 && classIndex < 7) _formationClassCounts[count.Key, classIndex]++;
+                        }
                 }
 
                 return;

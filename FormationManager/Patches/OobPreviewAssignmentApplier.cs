@@ -10,18 +10,18 @@ namespace FormationManager.Patches
     {
         public static void Apply(Team team, OobFormationLayout layout, Settings settings, string stage)
         {
+            int rejected = 0;
             foreach (var agent in team.ActiveAgents)
             {
                 var character = agent.Character;
                 if (character == null || !TroopControlScope.ShouldManage(agent, settings))
                     continue;
                 int assignedIndex = layout.GetFormationIndex(agent, character, settings);
-            if (assignedIndex is < 0 or > 7)
-                    continue;
+                if (assignedIndex is < 0 or > 7) { rejected++; continue; }
 
                 var targetFormation = team.GetFormation((FormationClass)assignedIndex);
-                if (targetFormation == null || targetFormation.Team != team || agent.Formation == targetFormation)
-                    continue;
+                if (targetFormation == null || targetFormation.Team != team) { rejected++; continue; }
+                if (agent.Formation == targetFormation) continue;
 
                 try
                 {
@@ -30,9 +30,11 @@ namespace FormationManager.Patches
                 }
                 catch (Exception ex)
                 {
+                    rejected++;
                     Logger.Log($"[OobPreviewAssignmentApplier] Could not apply {stage} for {character.StringId}: {ex.GetType().Name}: {ex.Message}");
                 }
             }
+            if (rejected > 0) throw new InvalidOperationException($"Bannerlord rejected {rejected} troop assignments during {stage}.");
         }
     }
 }

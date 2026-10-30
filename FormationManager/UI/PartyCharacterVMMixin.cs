@@ -50,7 +50,40 @@ namespace FormationManager.UI
             ActiveMixins.Add(new WeakReference<PartyCharacterVMMixin>(this));
             vm.PropertyChanged += OnViewModelPropertyChanged;
             _lastKnownSelected = vm.IsSelected;
+            ProfileManager.Replaced += OnProfileReplaced;
+            RestorePendingRoles();
             Refresh();
+        }
+
+        private void OnProfileReplaced()
+        {
+            _draft.Reset();
+            _selectedCustomFormationIndex = -1;
+            _rolePlanDraft.Clear();
+            _roleSplitEnabledDraft.Clear();
+            _hasRolePlanDraftChanges = false;
+            RestorePendingRoles();
+            Refresh();
+        }
+
+        private void RestorePendingRoles()
+        {
+            if (ProfileManager.CampaignState == null) return;
+            foreach (var pair in ProfileManager.CampaignState.PendingRoles)
+            {
+                if (!Enum.TryParse(pair.Key, out TroopRole role)) continue;
+                _roleSplitEnabledDraft[role] = pair.Value?.SplitEnabled == true;
+                _rolePlanDraft[role] = pair.Value?.FormationIndices?.ToArray() ?? Array.Empty<int>();
+                _hasRolePlanDraftChanges = true;
+            }
+        }
+
+        private void PersistRoleDraft(TroopRole role)
+        {
+            int[] slots = GetDisplayedRoleAssignments(role);
+            ProfileManager.StageRole(role.ToString(), GetDisplayedRoleSplitEnabled(role)
+                ? new RoleAssignment { SplitEnabled = true, FormationIndices = slots.ToList(), PrimaryFormation = slots.Length > 0 ? slots[0] : -1, SecondaryFormation = slots.Length > 1 ? slots[1] : -1 }
+                : null);
         }
 
         [DataSourceProperty]
@@ -543,12 +576,14 @@ namespace FormationManager.UI
                 .OrderBy(index => index)
                 .ToArray();
             _hasRolePlanDraftChanges = true;
+            PersistRoleDraft(role);
         }
 
         private void SetRoleSplitEnabledDraft(TroopRole role, bool enabled)
         {
             _roleSplitEnabledDraft[role] = enabled;
             _hasRolePlanDraftChanges = true;
+            PersistRoleDraft(role);
         }
 
         private void SaveRolePlan()
@@ -574,6 +609,7 @@ namespace FormationManager.UI
                 FormationAssignmentStore.SetRoleAssignments(role, hasAssignments ? assignments! : FormationAssignmentStore.GetRoleAssignments(role));
             }
 
+            ProfileManager.ClearRoleDrafts();
             FormationAssignmentStore.Save();
             _rolePlanDraft.Clear();
             _roleSplitEnabledDraft.Clear();
@@ -587,6 +623,7 @@ namespace FormationManager.UI
             _roleSplitEnabledDraft.Clear();
             _hasRolePlanDraftChanges = false;
             FormationAssignmentStore.ClearRoleAssignments();
+            ProfileManager.ClearRoleDrafts();
             FormationAssignmentStore.Save();
             RefreshRolePlanBindings();
         }
@@ -596,6 +633,7 @@ namespace FormationManager.UI
             _rolePlanDraft.Clear();
             _roleSplitEnabledDraft.Clear();
             _hasRolePlanDraftChanges = false;
+            ProfileManager.ClearRoleDrafts();
             if (FormationAssignmentStore.RestoreRoleAssignments())
                 FormationAssignmentStore.Save();
             RefreshRolePlanBindings();
@@ -719,6 +757,7 @@ namespace FormationManager.UI
                     _draft.Targets,
                     _draft.Weights);
             }
+            ProfileManager.ClearPlanDraft(character.StringId);
             FormationAssignmentStore.Save();
             _draft.MarkSaved();
             OnPropertyChanged(nameof(HasUnsavedAdvancedFormationChanges));
@@ -862,11 +901,28 @@ namespace FormationManager.UI
                 hasArchivedPlan = FormationAssignmentStore.CanRestoreDeploymentPlan(character.StringId);
             }
             _draft.Initialize(plan, GetBaselineFormationIndices(), hasArchivedPlan);
+            if (character != null && ProfileManager.CampaignState != null &&
+                ProfileManager.CampaignState.PendingPlans.TryGetValue(character.StringId, out var pending))
+            {
+                if (pending == null) _draft.Clear();
+                else _draft.Load(pending);
+            }
             OnPropertyChanged(nameof(HasUnsavedAdvancedFormationChanges));
         }
 
         private void MarkDraftChanged()
         {
+            if (ViewModel?.Character != null)
+            {
+                TroopDeploymentPlan? pending = null;
+                if (!_draft.IsClearRequested)
+                {
+                    pending = TroopDeploymentPlan.CreateCustom();
+                    foreach (var pair in _draft.Targets.Where(p => p.Value > 0)) pending.FormationTargets[pair.Key] = pair.Value;
+                    foreach (var pair in _draft.Weights.Where(p => p.Value > 0)) pending.FormationWeights[pair.Key] = pair.Value;
+                }
+                ProfileManager.StagePlan(ViewModel.Character.StringId, pending);
+            }
             OnPropertyChanged(nameof(HasUnsavedAdvancedFormationChanges));
 
             if (Settings.Instance?.AutosaveAdvancedFormationPlans ?? false)
@@ -1022,6 +1078,7 @@ namespace FormationManager.UI
 
         public override void OnFinalize()
         {
+            ProfileManager.Replaced -= OnProfileReplaced;
             if (ViewModel != null)
             {
                 ViewModel.PropertyChanged -= OnViewModelPropertyChanged;

@@ -1,0 +1,15 @@
+<Prefab>
+  <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" DoNotAcceptEvents="true">
+    <Children>
+      <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="490" SuggestedHeight="28" HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="83" MarginRight="40" StackLayout.LayoutMethod="HorizontalLeftToRight" IsEnabled="@AreFormationProfilesAvailable">
+        <Children>
+          <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="230" Text="@FormationProfileCaption" Brush="Party.Text.Tuple" Brush.FontSize="13" />
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="90" Command.Click="ExecuteFormationProfiles" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Profiles" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="70" Command.Click="ExecuteSaveFormationProfile" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="90" Command.Click="ExecuteSaveFormationProfileAs" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save as" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+        </Children>
+      </ListPanel>
+      <FormationProfile.Dialog DataSource="{FormationProfileDialog}" />
+    </Children>
+  </Widget>
+</Prefab>

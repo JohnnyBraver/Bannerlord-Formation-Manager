@@ -30,6 +30,9 @@ namespace FormationManager.Patches
             if (settings == null || !settings.ModEnabled)
                 return;
 
+            if (!MissionGuards.HasFullPlayerCommand(__instance)) return;
+            ProfileManager.EnsureBattle(__instance);
+
             if (!FormationAssignmentResolver.HasCustomDefaults(settings))
                 return;
 
@@ -46,7 +49,7 @@ namespace FormationManager.Patches
             if (character == null)
                 return;
 
-            int assignedIndex = FormationAssignmentResolver.ResolveFormationIndex(__result, character, settings);
+            int assignedIndex = FormationAssignmentResolver.ResolveWithSource(__result, character, settings).FormationIndex!.Value;
             if (assignedIndex < 0 || assignedIndex > 7)
                 return;
 

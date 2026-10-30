@@ -6,6 +6,10 @@ namespace FormationManager.Patches
 {
     internal static class MissionGuards
     {
+        // Native role, not team side, clan membership, or AI delegation. Never grant command here.
+        public static bool HasFullPlayerCommand(Mission? mission)
+            => IsSupportedRegularBattleMission(mission) && mission!.PlayerTeam.IsPlayerGeneral;
+
         public static bool CanAttachMissionBehavior(Mission? mission)
         {
             if (mission == null)

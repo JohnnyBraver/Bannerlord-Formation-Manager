@@ -29,7 +29,7 @@ namespace FormationManager.Patches
             if (settings == null || !settings.ModEnabled)
                 return;
 
-            if (!MissionGuards.IsCurrentMissionSupported())
+            if (!MissionGuards.HasFullPlayerCommand(Mission.Current))
                 return;
 
             // The role and troop assignments create the initial OOB layout only.
@@ -254,7 +254,7 @@ namespace FormationManager.Patches
             if (settings == null || !settings.UseSpawnedEquipmentClassification)
                 return MapToDeploymentClass(agent.Character?.DefaultFormationClass ?? FormationClass.Infantry);
 
-            return TroopRoleCatalog.GetDeploymentClass(TroopRoleClassifier.Classify(agent));
+            return TroopRoleCatalog.GetDeploymentClass(OobProfileSession.RoleOf(agent));
         }
     }
 
@@ -339,11 +339,22 @@ namespace FormationManager.Patches
         {
             try
             {
-                var settings = Settings.Instance;
-                if (settings == null || !settings.ModEnabled || !MissionGuards.IsCurrentMissionSupported())
-                    return;
+                if (!MissionGuards.HasFullPlayerCommand(Mission.Current) || Settings.Instance?.ModEnabled != true) return;
+                var context = ProfileManager.EnsureBattle(Mission.Current);
+                if (context.Configuration.HasPlacementRules) OobProfileSession.ApplyInitial(__instance);
+                else OobProfileSession.RecordBaseline();
+            }
+            catch (Exception ex) { ProfileManager.ReportError("Could not apply initial profile: " + ex.Message); }
+            finally { OrderOfBattleDefaultSession.Complete(); }
+        }
 
-                if (!FormationAssignmentResolver.HasCustomDefaults(settings))
+        public static void ApplyCurrent(OrderOfBattleVM __instance)
+        {
+            OrderOfBattleDefaultSession.Begin(Mission.Current);
+            try
+            {
+                var settings = Settings.Instance;
+                if (settings == null || !settings.ModEnabled || !MissionGuards.HasFullPlayerCommand(Mission.Current))
                     return;
 
                 Logger.Log("[OrderOfBattleVMInitializePatch] Applying role and troop assignment defaults to OOB...");
@@ -367,6 +378,12 @@ namespace FormationManager.Patches
                 // remains active while RefreshFormation runs, then is completed in
                 // finally so later player interaction is unmodified.
                 var formationsList = __instance.FormationsFirstHalf.Concat(__instance.FormationsSecondHalf).ToList();
+                foreach (var card in formationsList)
+                    foreach (var formationClass in card.Classes)
+                    {
+                        formationClass.SetWeightAdjustmentLock(false);
+                        formationClass.IsLocked = false;
+                    }
                 // RefreshFormation can immediately redistribute native-class pools.
                 // Snapshot every intended card type first so an earlier card cannot
                 // make a later mixed card appear to contain only its remaining type.
@@ -400,7 +417,7 @@ namespace FormationManager.Patches
                             }
                         }
                     }
-                    else
+                    else if (item.Formation.CountOfUnits == 0)
                     {
                         // A previously selected native card must not remain active
                         // when the configured Formation Manager plan leaves this
@@ -437,7 +454,7 @@ namespace FormationManager.Patches
                 {
                     foreach (var item in formationsList)
                     {
-                        if (item.Formation == null || layout.GetFormationCount(item.Formation.Index) != 0)
+                        if (item.Formation == null || layout.GetFormationCount(item.Formation.Index) != 0 || item.Formation.CountOfUnits != 0)
                             continue;
 
                         item.RefreshFormation(item.Formation, DeploymentFormationClass.Unset, false);

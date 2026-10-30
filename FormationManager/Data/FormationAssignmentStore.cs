@@ -1,116 +1,39 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using Newtonsoft.Json;
-using TaleWorlds.Library;
 using TroopClassifier;
 
 namespace FormationManager.Data
 {
     /// <summary>
-    /// Persists troop-type-to-formation assignments as an external JSON file per campaign hero.
-    /// Key = CharacterObject.StringId. The original primary assignment is retained
-    /// for backward-compatible save files; a second optional assignment splits a
-    /// troop stack evenly between two formation slots.
+    /// Profile-backed assignment facade shared by the party editor and battle resolver.
+    /// The active campaign or detached battle context owns the dictionaries.
     /// </summary>
     public static class FormationAssignmentStore
     {
-        private static string? _currentHeroId;
-        private static Dictionary<string, int> _assignments = new();
-        private static Dictionary<string, int> _secondaryAssignments = new();
-        private static Dictionary<string, TroopDeploymentPlan> _deploymentPlans = new();
-        private static Dictionary<string, TroopDeploymentPlan> _archivedDeploymentPlans = new();
-        private static Dictionary<string, TroopDeploymentPlan> _pausedDeploymentPlans = new();
-        private static Dictionary<string, RoleAssignment> _roleAssignments = new();
-        private static Dictionary<string, RoleAssignment> _archivedRoleAssignments = new();
-        private static bool _isDirty;
-
-        private static string GetConfigDir()
+        private static Dictionary<string, int> _assignments => ProfileManager.ActiveConfiguration.Assignments;
+        private static Dictionary<string, int> _secondaryAssignments => ProfileManager.ActiveConfiguration.SecondaryAssignments;
+        private static Dictionary<string, TroopDeploymentPlan> _deploymentPlans => ProfileManager.ActiveConfiguration.DeploymentPlans;
+        private static Dictionary<string, TroopDeploymentPlan> _archivedDeploymentPlans => ProfileManager.ActiveConfiguration.ArchivedDeploymentPlans;
+        private static Dictionary<string, TroopDeploymentPlan> _pausedDeploymentPlans => ProfileManager.ActiveConfiguration.PausedDeploymentPlans;
+        private static Dictionary<string, RoleAssignment> _roleAssignments
         {
-            // Documents\Mount and Blade II Bannerlord\Configs\FormationManager\
-            string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            return Path.Combine(docs, "Mount and Blade II Bannerlord", "Configs", "FormationManager");
+            get => ProfileManager.ActiveConfiguration.RoleAssignments;
+            set => ProfileManager.ActiveConfiguration.RoleAssignments = value;
         }
-
-        private static string GetFilePath(string heroId)
-            => Path.Combine(GetConfigDir(), $"{heroId}.json");
-
+        private static Dictionary<string, RoleAssignment> _archivedRoleAssignments
+        {
+            get => ProfileManager.ActiveConfiguration.ArchivedRoleAssignments;
+            set => ProfileManager.ActiveConfiguration.ArchivedRoleAssignments = value;
+        }
         public static void Load(string heroId)
         {
-            _currentHeroId = heroId;
-            _assignments = new Dictionary<string, int>();
-            _secondaryAssignments = new Dictionary<string, int>();
-            _deploymentPlans = new Dictionary<string, TroopDeploymentPlan>();
-            _archivedDeploymentPlans = new Dictionary<string, TroopDeploymentPlan>();
-            _pausedDeploymentPlans = new Dictionary<string, TroopDeploymentPlan>();
-            _roleAssignments = new Dictionary<string, RoleAssignment>();
-            _archivedRoleAssignments = new Dictionary<string, RoleAssignment>();
-            _isDirty = false;
-
-            string path = GetFilePath(heroId);
-            if (!File.Exists(path))
-                return;
-
-            try
-            {
-                string json = File.ReadAllText(path);
-                var data = JsonConvert.DeserializeObject<StorageModel>(json);
-                if (data?.Assignments != null)
-                    _assignments = data.Assignments;
-                if (data?.SecondaryAssignments != null)
-                    _secondaryAssignments = data.SecondaryAssignments;
-                if (data?.DeploymentPlans != null)
-                    _deploymentPlans = data.DeploymentPlans;
-                if (data?.ArchivedDeploymentPlans != null)
-                    _archivedDeploymentPlans = data.ArchivedDeploymentPlans;
-                if (data?.PausedDeploymentPlans != null)
-                    _pausedDeploymentPlans = data.PausedDeploymentPlans;
-                if (data?.RoleAssignments != null)
-                    _roleAssignments = data.RoleAssignments;
-                if (data?.ArchivedRoleAssignments != null)
-                    _archivedRoleAssignments = data.ArchivedRoleAssignments;
-            }
-            catch (Exception ex)
-            {
-                InformationManager.DisplayMessage(new InformationMessage(
-                    $"[FormationManager] Failed to load assignment data: {ex.Message}",
-                    new Color(0.9f, 0.3f, 0.3f)));
-            }
-
-            SetAdvancedPlansEnabled(Settings.Instance?.ShowAdvancedFormationEditor ?? true);
+            // Kept as a compatibility entry point; hero IDs no longer identify campaigns.
+            ProfileManager.ActivateCampaign();
         }
 
         public static void Save()
         {
-            if (_currentHeroId == null || !_isDirty)
-                return;
-
-            try
-            {
-                string dir = GetConfigDir();
-                if (!Directory.Exists(dir))
-                    Directory.CreateDirectory(dir);
-
-                var model = new StorageModel
-                {
-                    Assignments = _assignments,
-                    SecondaryAssignments = _secondaryAssignments,
-                    DeploymentPlans = _deploymentPlans,
-                    ArchivedDeploymentPlans = _archivedDeploymentPlans,
-                    PausedDeploymentPlans = _pausedDeploymentPlans,
-                    RoleAssignments = _roleAssignments,
-                    ArchivedRoleAssignments = _archivedRoleAssignments
-                };
-                string json = JsonConvert.SerializeObject(model, Formatting.Indented);
-                File.WriteAllText(GetFilePath(_currentHeroId), json);
-                _isDirty = false;
-            }
-            catch (Exception ex)
-            {
-                InformationManager.DisplayMessage(new InformationMessage(
-                    $"[FormationManager] Failed to save assignment data: {ex.Message}",
-                    new Color(0.9f, 0.3f, 0.3f)));
-            }
+            ProfileManager.PersistWorking();
         }
 
         /// <summary>Returns the assigned formation index (0-7), or -1 if none is set.</summary>
@@ -128,13 +51,12 @@ namespace FormationManager.Data
             _assignments[troopId] = formationIndex;
             if (_secondaryAssignments.TryGetValue(troopId, out int secondaryIndex) && secondaryIndex == formationIndex)
                 _secondaryAssignments.Remove(troopId);
-            _isDirty = true;
         }
 
         public static void ClearAssignment(string troopId)
         {
-            if (_assignments.Remove(troopId) | _secondaryAssignments.Remove(troopId))
-                _isDirty = true;
+            _assignments.Remove(troopId);
+            _secondaryAssignments.Remove(troopId);
         }
 
         /// <summary>Returns one or two explicit target slots, or an empty array when no override is set.</summary>
@@ -179,13 +101,11 @@ namespace FormationManager.Data
             }
 
             _secondaryAssignments[troopId] = formationIndex;
-            _isDirty = true;
         }
 
         public static void ClearSecondaryAssignment(string troopId)
         {
-            if (_secondaryAssignments.Remove(troopId))
-                _isDirty = true;
+            _secondaryAssignments.Remove(troopId);
         }
 
         /// <summary>
@@ -231,7 +151,6 @@ namespace FormationManager.Data
         public static void SetRoleSplitEnabled(TroopRole role, bool enabled)
         {
             GetOrCreateRoleAssignment(role).SplitEnabled = enabled;
-            _isDirty = true;
         }
 
         public static bool CanRestoreRoleAssignments => !HasAnyRoleAssignments && _archivedRoleAssignments.Count > 0;
@@ -244,7 +163,6 @@ namespace FormationManager.Data
 
             _archivedRoleAssignments = CloneRoleAssignments(_roleAssignments);
             _roleAssignments.Clear();
-            _isDirty = true;
         }
 
         public static bool RestoreRoleAssignments()
@@ -254,7 +172,6 @@ namespace FormationManager.Data
 
             _roleAssignments = CloneRoleAssignments(_archivedRoleAssignments);
             _archivedRoleAssignments.Clear();
-            _isDirty = true;
             return true;
         }
 
@@ -270,7 +187,6 @@ namespace FormationManager.Data
             assignment.PrimaryFormation = formationIndex;
             if (assignment.SecondaryFormation == formationIndex) assignment.SecondaryFormation = -1;
             assignment.FormationIndices = null;
-            _isDirty = true;
         }
 
         public static void SetSecondaryRoleAssignment(TroopRole role, int formationIndex)
@@ -281,7 +197,6 @@ namespace FormationManager.Data
             else
                 assignment.SecondaryFormation = formationIndex;
             assignment.FormationIndices = null;
-            _isDirty = true;
         }
 
         /// <summary>Replaces a role's even-split formations with the supplied slots.</summary>
@@ -301,7 +216,6 @@ namespace FormationManager.Data
                     existing.PrimaryFormation = -1;
                     existing.SecondaryFormation = -1;
                     existing.FormationIndices = null;
-                    _isDirty = true;
                 }
                 else
                 {
@@ -315,12 +229,11 @@ namespace FormationManager.Data
             // Retain these fields as a readable fallback for older mod versions.
             assignment.PrimaryFormation = normalized[0];
             assignment.SecondaryFormation = normalized.Length > 1 ? normalized[1] : -1;
-            _isDirty = true;
         }
 
         public static void ClearRoleAssignment(TroopRole role)
         {
-            if (_roleAssignments.Remove(role.ToString())) _isDirty = true;
+            _roleAssignments.Remove(role.ToString());
         }
 
         public static void ClearSecondaryRoleAssignment(TroopRole role)
@@ -328,7 +241,6 @@ namespace FormationManager.Data
             if (_roleAssignments.TryGetValue(role.ToString(), out var assignment) && assignment.SecondaryFormation >= 0)
             {
                 assignment.SecondaryFormation = -1;
-                _isDirty = true;
             }
         }
 
@@ -359,8 +271,7 @@ namespace FormationManager.Data
         {
             if (_deploymentPlans.TryGetValue(troopId, out var storedPlan))
             {
-                if (FormationPlanNormalizer.Normalize(storedPlan))
-                    _isDirty = true;
+                FormationPlanNormalizer.Normalize(storedPlan);
 
                 if (storedPlan.IsValid())
                 {
@@ -389,7 +300,6 @@ namespace FormationManager.Data
 
             _archivedDeploymentPlans.Remove(troopId);
             _pausedDeploymentPlans.Remove(troopId);
-            _isDirty = true;
         }
 
         public static void ClearDeploymentPlan(string troopId)
@@ -398,7 +308,6 @@ namespace FormationManager.Data
             {
                 _archivedDeploymentPlans[troopId] = plan;
                 _deploymentPlans.Remove(troopId);
-                _isDirty = true;
             }
         }
 
@@ -430,14 +339,12 @@ namespace FormationManager.Data
             {
                 _archivedDeploymentPlans.Remove(troopId);
                 _pausedDeploymentPlans.Remove(troopId);
-                _isDirty = true;
                 return false;
             }
 
             _deploymentPlans[troopId] = plan;
             _archivedDeploymentPlans.Remove(troopId);
             _pausedDeploymentPlans.Remove(troopId);
-            _isDirty = true;
             return true;
         }
 
@@ -457,41 +364,18 @@ namespace FormationManager.Data
         /// </summary>
         public static void SetAdvancedPlansEnabled(bool enabled)
         {
-            bool changed = false;
             if (!enabled)
             {
                 foreach (var pair in _deploymentPlans.ToList())
                 {
                     _pausedDeploymentPlans[pair.Key] = pair.Value;
                     _deploymentPlans.Remove(pair.Key);
-                    changed = true;
                 }
             }
-            if (changed)
-                _isDirty = true;
+
         }
 
         public static bool HasAnyAssignments => _assignments.Count > 0 || _secondaryAssignments.Count > 0 || _deploymentPlans.Count > 0;
 
-        private class StorageModel
-        {
-            public Dictionary<string, int> Assignments { get; set; } = new();
-            public Dictionary<string, int> SecondaryAssignments { get; set; } = new();
-            public Dictionary<string, TroopDeploymentPlan> DeploymentPlans { get; set; } = new();
-            public Dictionary<string, TroopDeploymentPlan> ArchivedDeploymentPlans { get; set; } = new();
-            public Dictionary<string, TroopDeploymentPlan> PausedDeploymentPlans { get; set; } = new();
-            public Dictionary<string, RoleAssignment> RoleAssignments { get; set; } = new();
-            public Dictionary<string, RoleAssignment> ArchivedRoleAssignments { get; set; } = new();
-        }
-
-        public class RoleAssignment
-        {
-            public int PrimaryFormation { get; set; } = -1;
-            public int SecondaryFormation { get; set; } = -1;
-            public List<int>? FormationIndices { get; set; }
-            public int SplitSize { get; set; }
-            public bool SplitEnabled { get; set; }
-        }
     }
-
 }

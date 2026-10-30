@@ -8,6 +8,27 @@ namespace FormationManager
     public class Settings : AttributeGlobalSettings<Settings>
     {
         private bool _showAdvancedFormationEditor = true;
+        private bool _profileUsePartyManagerRoleDefaults = true;
+        private bool _profileUseSpawnedEquipmentClassification = true;
+        private int _profileLightInfantryFormation = 1;
+        private int _profileShieldInfantryFormation = 1;
+        private int _profileShockInfantryFormation = 1;
+        private int _profilePikeInfantryFormation = 1;
+        private int _profileSkirmisherFormation = 1;
+        private int _profileSpearInfantryFormation = 1;
+        private int _profileFootArcherFormation = 2;
+        private int _profileCrossbowmanFormation = 2;
+        private int _profileMeleeCavalryRoleFormation = 3;
+        private int _profileHorseArcherRoleFormation = 4;
+        private int _profileMountedSkirmisherFormation = 3;
+        private bool _profileAutoReassignmentEnabled = true;
+        private int _profileInfantryFormation = 1;
+        private int _profileArcherFormation = 2;
+        private int _profileCavalryFormation = 3;
+        private int _profileBacklineFormation = 8;
+        private int _profileMountedBacklineFormation = 8;
+        private bool _profileBacklineReassignmentEnabled = true;
+        private bool _profilePrioritizeWeightsInSmallStacks = false;
 
         // New MCM identity intentionally starts a clean v0.5 profile. The role
         // vocabulary and its defaults changed enough that loading v0.4 options
@@ -31,7 +52,11 @@ namespace FormationManager
             HintText = "Use role-based troop classification to choose initial formation slots. Explicit troop assignments always take priority, and OOB changes remain editable for the current battle.",
             Order = 0)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public bool UsePartyManagerRoleDefaults { get; set; } = true;
+        public bool UsePartyManagerRoleDefaults
+        {
+            get => ProfileManager.TryGetSetting<bool>(this, nameof(UsePartyManagerRoleDefaults), out var current) ? current : _profileUsePartyManagerRoleDefaults;
+            set => ProfileManager.SetSetting(this, nameof(UsePartyManagerRoleDefaults), value, ref _profileUsePartyManagerRoleDefaults);
+        }
 
         [SettingPropertyBool(
             "Use Spawned Equipment Classification",
@@ -39,7 +64,11 @@ namespace FormationManager
             HintText = "Classify each troop from the equipment it actually rolled for this battle. Enabled by default. Turn this off to use the troop's standard equipment sets, as Formation Manager did before v0.5.",
             Order = 1)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public bool UseSpawnedEquipmentClassification { get; set; } = true;
+        public bool UseSpawnedEquipmentClassification
+        {
+            get => ProfileManager.TryGetSetting<bool>(this, nameof(UseSpawnedEquipmentClassification), out var current) ? current : _profileUseSpawnedEquipmentClassification;
+            set => ProfileManager.SetSetting(this, nameof(UseSpawnedEquipmentClassification), value, ref _profileUseSpawnedEquipmentClassification);
+        }
 
         [SettingPropertyInteger(
             "Light Infantry Formation",
@@ -49,7 +78,11 @@ namespace FormationManager
             HintText = "Default slot for unshielded, non-specialist foot melee troops.",
             Order = 2)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int LightInfantryFormation { get; set; } = 1;
+        public int LightInfantryFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(LightInfantryFormation), out var current) ? current : _profileLightInfantryFormation;
+            set => ProfileManager.SetSetting(this, nameof(LightInfantryFormation), value, ref _profileLightInfantryFormation);
+        }
 
         [SettingPropertyInteger(
             "Shield Infantry Formation",
@@ -59,7 +92,11 @@ namespace FormationManager
             HintText = "Default slot for foot troops carrying a shield.",
             Order = 3)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int ShieldInfantryFormation { get; set; } = 1;
+        public int ShieldInfantryFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(ShieldInfantryFormation), out var current) ? current : _profileShieldInfantryFormation;
+            set => ProfileManager.SetSetting(this, nameof(ShieldInfantryFormation), value, ref _profileShieldInfantryFormation);
+        }
 
         [SettingPropertyInteger(
             "Shock Infantry Formation",
@@ -69,7 +106,11 @@ namespace FormationManager
             HintText = "Default slot for two-handed and offensive-polearm infantry.",
             Order = 4)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int ShockInfantryFormation { get; set; } = 1;
+        public int ShockInfantryFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(ShockInfantryFormation), out var current) ? current : _profileShockInfantryFormation;
+            set => ProfileManager.SetSetting(this, nameof(ShockInfantryFormation), value, ref _profileShockInfantryFormation);
+        }
 
         [SettingPropertyInteger(
             "Pike Infantry Formation",
@@ -79,7 +120,11 @@ namespace FormationManager
             HintText = "Default slot for anti-cavalry pike infantry.",
             Order = 5)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int PikeInfantryFormation { get; set; } = 1;
+        public int PikeInfantryFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(PikeInfantryFormation), out var current) ? current : _profilePikeInfantryFormation;
+            set => ProfileManager.SetSetting(this, nameof(PikeInfantryFormation), value, ref _profilePikeInfantryFormation);
+        }
 
         [SettingPropertyInteger(
             "Skirmisher Formation",
@@ -89,7 +134,11 @@ namespace FormationManager
             HintText = "Default slot for foot troops whose primary role is throwing weapons.",
             Order = 6)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int SkirmisherFormation { get; set; } = 1;
+        public int SkirmisherFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(SkirmisherFormation), out var current) ? current : _profileSkirmisherFormation;
+            set => ProfileManager.SetSetting(this, nameof(SkirmisherFormation), value, ref _profileSkirmisherFormation);
+        }
 
         [SettingPropertyInteger(
             "Spear Infantry Formation",
@@ -99,7 +148,11 @@ namespace FormationManager
             HintText = "Default slot for foot troops carrying a shield and a melee spear.",
             Order = 6)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int SpearInfantryFormation { get; set; } = 1;
+        public int SpearInfantryFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(SpearInfantryFormation), out var current) ? current : _profileSpearInfantryFormation;
+            set => ProfileManager.SetSetting(this, nameof(SpearInfantryFormation), value, ref _profileSpearInfantryFormation);
+        }
 
         [SettingPropertyInteger(
             "Foot Archer Formation",
@@ -109,7 +162,11 @@ namespace FormationManager
             HintText = "Default slot for bow-using foot archers and slingers.",
             Order = 7)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int FootArcherFormation { get; set; } = 2;
+        public int FootArcherFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(FootArcherFormation), out var current) ? current : _profileFootArcherFormation;
+            set => ProfileManager.SetSetting(this, nameof(FootArcherFormation), value, ref _profileFootArcherFormation);
+        }
 
         [SettingPropertyInteger(
             "Crossbowman Formation",
@@ -119,7 +176,11 @@ namespace FormationManager
             HintText = "Default slot for crossbow-using foot archers.",
             Order = 8)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int CrossbowmanFormation { get; set; } = 2;
+        public int CrossbowmanFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(CrossbowmanFormation), out var current) ? current : _profileCrossbowmanFormation;
+            set => ProfileManager.SetSetting(this, nameof(CrossbowmanFormation), value, ref _profileCrossbowmanFormation);
+        }
 
         [SettingPropertyInteger(
             "Melee Cavalry Formation",
@@ -129,7 +190,11 @@ namespace FormationManager
             HintText = "Default slot for mounted melee troops.",
             Order = 9)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int MeleeCavalryRoleFormation { get; set; } = 3;
+        public int MeleeCavalryRoleFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(MeleeCavalryRoleFormation), out var current) ? current : _profileMeleeCavalryRoleFormation;
+            set => ProfileManager.SetSetting(this, nameof(MeleeCavalryRoleFormation), value, ref _profileMeleeCavalryRoleFormation);
+        }
 
         [SettingPropertyInteger(
             "Horse Archer Formation",
@@ -139,7 +204,11 @@ namespace FormationManager
             HintText = "Default slot for mounted bow, crossbow, or sling troops.",
             Order = 10)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int HorseArcherRoleFormation { get; set; } = 4;
+        public int HorseArcherRoleFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(HorseArcherRoleFormation), out var current) ? current : _profileHorseArcherRoleFormation;
+            set => ProfileManager.SetSetting(this, nameof(HorseArcherRoleFormation), value, ref _profileHorseArcherRoleFormation);
+        }
 
         [SettingPropertyInteger(
             "Mounted Skirmisher Formation",
@@ -149,7 +218,11 @@ namespace FormationManager
             HintText = "Default slot for mounted troops whose primary ranged weapon is thrown.",
             Order = 11)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
-        public int MountedSkirmisherFormation { get; set; } = 3;
+        public int MountedSkirmisherFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(MountedSkirmisherFormation), out var current) ? current : _profileMountedSkirmisherFormation;
+            set => ProfileManager.SetSetting(this, nameof(MountedSkirmisherFormation), value, ref _profileMountedSkirmisherFormation);
+        }
 
         [SettingPropertyBool(
             "Enable Mid-Battle Reassignment",
@@ -157,7 +230,11 @@ namespace FormationManager
             HintText = "When enabled, troops can be moved between configured formations during battle as their mounted or ammo state changes.",
             Order = 0)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
-        public bool AutoReassignmentEnabled { get; set; } = true;
+        public bool AutoReassignmentEnabled
+        {
+            get => ProfileManager.TryGetSetting<bool>(this, nameof(AutoReassignmentEnabled), out var current) ? current : _profileAutoReassignmentEnabled;
+            set => ProfileManager.SetSetting(this, nameof(AutoReassignmentEnabled), value, ref _profileAutoReassignmentEnabled);
+        }
 
         [SettingPropertyInteger(
             "Infantry Formation",
@@ -167,7 +244,11 @@ namespace FormationManager
             HintText = "Formation slot (1-8) for infantry and dismounted melee cavalry.",
             Order = 1)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
-        public int InfantryFormation { get; set; } = 1;
+        public int InfantryFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(InfantryFormation), out var current) ? current : _profileInfantryFormation;
+            set => ProfileManager.SetSetting(this, nameof(InfantryFormation), value, ref _profileInfantryFormation);
+        }
 
         [SettingPropertyInteger(
             "Archer Formation",
@@ -177,7 +258,11 @@ namespace FormationManager
             HintText = "Formation slot (1-8) for active ranged troops and dismounted horse archers.",
             Order = 2)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
-        public int ArcherFormation { get; set; } = 2;
+        public int ArcherFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(ArcherFormation), out var current) ? current : _profileArcherFormation;
+            set => ProfileManager.SetSetting(this, nameof(ArcherFormation), value, ref _profileArcherFormation);
+        }
 
         [SettingPropertyInteger(
             "Cavalry Formation",
@@ -187,7 +272,11 @@ namespace FormationManager
             HintText = "Formation slot (1-8) for active mounted troops.",
             Order = 3)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
-        public int CavalryFormation { get; set; } = 3;
+        public int CavalryFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(CavalryFormation), out var current) ? current : _profileCavalryFormation;
+            set => ProfileManager.SetSetting(this, nameof(CavalryFormation), value, ref _profileCavalryFormation);
+        }
 
         [SettingPropertyInteger(
             "Backline Formation",
@@ -197,7 +286,11 @@ namespace FormationManager
             HintText = "Formation slot (1-8) for foot ranged troops that are out of ammo. Used only when backline reassignment is enabled.",
             Order = 4)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
-        public int BacklineFormation { get; set; } = 8;
+        public int BacklineFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(BacklineFormation), out var current) ? current : _profileBacklineFormation;
+            set => ProfileManager.SetSetting(this, nameof(BacklineFormation), value, ref _profileBacklineFormation);
+        }
 
         [SettingPropertyInteger(
             "Mounted Backline Formation",
@@ -207,7 +300,11 @@ namespace FormationManager
             HintText = "Formation slot (1-8) for mounted ranged troops that are out of ammo. Used only when backline reassignment is enabled.",
             Order = 5)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
-        public int MountedBacklineFormation { get; set; } = 8;
+        public int MountedBacklineFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(MountedBacklineFormation), out var current) ? current : _profileMountedBacklineFormation;
+            set => ProfileManager.SetSetting(this, nameof(MountedBacklineFormation), value, ref _profileMountedBacklineFormation);
+        }
 
         [SettingPropertyBool(
             "Enable Out-of-Ammo Backline Reassignment",
@@ -215,7 +312,11 @@ namespace FormationManager
             HintText = "When enabled, ranged troops with no ammo move to the configured backline formations. Enabled by default.",
             Order = 6)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
-        public bool BacklineReassignmentEnabled { get; set; } = true;
+        public bool BacklineReassignmentEnabled
+        {
+            get => ProfileManager.TryGetSetting<bool>(this, nameof(BacklineReassignmentEnabled), out var current) ? current : _profileBacklineReassignmentEnabled;
+            set => ProfileManager.SetSetting(this, nameof(BacklineReassignmentEnabled), value, ref _profileBacklineReassignmentEnabled);
+        }
 
         [SettingPropertyBool(
             "Prioritize Weights in Small Stacks",
@@ -223,7 +324,11 @@ namespace FormationManager
             HintText = "When there are too few troops to satisfy every custom target, distribute by weight first. Disabled by default: give one troop to each active formation from I to VIII before distributing the remainder.",
             Order = 0)]
         [SettingPropertyGroup("Multi-Formation Splits", GroupOrder = 2)]
-        public bool PrioritizeWeightsInSmallStacks { get; set; } = false;
+        public bool PrioritizeWeightsInSmallStacks
+        {
+            get => ProfileManager.TryGetSetting<bool>(this, nameof(PrioritizeWeightsInSmallStacks), out var current) ? current : _profilePrioritizeWeightsInSmallStacks;
+            set => ProfileManager.SetSetting(this, nameof(PrioritizeWeightsInSmallStacks), value, ref _profilePrioritizeWeightsInSmallStacks);
+        }
 
         [SettingPropertyBool(
             "Enable Advanced Formation Plans",
@@ -233,14 +338,10 @@ namespace FormationManager
         [SettingPropertyGroup("Multi-Formation Splits", GroupOrder = 2)]
         public bool ShowAdvancedFormationEditor
         {
-            get => _showAdvancedFormationEditor;
+            get => ProfileManager.TryGetSetting<bool>(this, nameof(ShowAdvancedFormationEditor), out var current) ? current : _showAdvancedFormationEditor;
             set
             {
-                if (_showAdvancedFormationEditor == value)
-                    return;
-
-                _showAdvancedFormationEditor = value;
-                FormationAssignmentStore.SetAdvancedPlansEnabled(value);
+                ProfileManager.SetSetting(this, nameof(ShowAdvancedFormationEditor), value, ref _showAdvancedFormationEditor);
             }
         }
 
@@ -260,36 +361,9 @@ namespace FormationManager
         [SettingPropertyGroup("Multi-Formation Splits", GroupOrder = 2)]
         public bool LockManagedOobSliders { get; set; } = true;
 
-        [SettingPropertyBool(
-            "Manage Allied Infantry (Opt-In)",
-            RequireRestart = false,
-            HintText = "Allow Formation Manager to place allied infantry into your formations. Disabled by default: only troops from your own party are managed.",
-            Order = 0)]
-        [SettingPropertyGroup("Allied Troop Control", GroupOrder = 4)]
-        public bool ManageAlliedInfantry { get; set; } = false;
-
-        [SettingPropertyBool(
-            "Manage Allied Ranged Troops (Opt-In)",
-            RequireRestart = false,
-            HintText = "Allow Formation Manager to place allied foot archers and crossbowmen into your formations. Disabled by default.",
-            Order = 1)]
-        [SettingPropertyGroup("Allied Troop Control", GroupOrder = 4)]
-        public bool ManageAlliedRanged { get; set; } = false;
-
-        [SettingPropertyBool(
-            "Manage Allied Cavalry (Opt-In)",
-            RequireRestart = false,
-            HintText = "Allow Formation Manager to place allied melee cavalry into your formations. Disabled by default.",
-            Order = 2)]
-        [SettingPropertyGroup("Allied Troop Control", GroupOrder = 4)]
-        public bool ManageAlliedCavalry { get; set; } = false;
-
-        [SettingPropertyBool(
-            "Manage Allied Horse Archers (Opt-In)",
-            RequireRestart = false,
-            HintText = "Allow Formation Manager to place allied mounted archers into your formations. Disabled by default.",
-            Order = 3)]
-        [SettingPropertyGroup("Allied Troop Control", GroupOrder = 4)]
-        public bool ManageAlliedHorseArchers { get; set; } = false;
+        [SettingPropertyBool("Show save warnings", RequireRestart = false,
+            HintText = "Confirm before overwriting a shared profile used by other campaigns. Protection against discarding unsaved work always remains enabled.", Order = 0)]
+        [SettingPropertyGroup("Profiles", GroupOrder = 4)]
+        public bool ShowProfileSaveWarnings { get; set; } = true;
     }
 }

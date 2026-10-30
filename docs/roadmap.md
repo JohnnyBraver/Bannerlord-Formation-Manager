@@ -1,5 +1,7 @@
 # Deferred ideas
 
+Named profiles and temporary OOB loading are implemented in the 0.6 code path; see [profiles.md](profiles.md). Profile cleanup/management, damage-type filters, shield-size filters, and the full manual OOB transfer editor remain deferred. Native command authority is required before any formation management can run.
+
 ## Three levels of formation control
 
 Formation Manager should remain useful at three progressively more detailed

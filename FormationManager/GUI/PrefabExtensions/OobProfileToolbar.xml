@@ -1,0 +1,14 @@
+<Prefab>
+  <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" DoNotAcceptEvents="true">
+    <Children>
+      <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="600" SuggestedHeight="32" HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="100" StackLayout.LayoutMethod="HorizontalLeftToRight">
+        <Children>
+          <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="380" Text="@FormationProfileCaption" Brush="Party.Text.Tuple" Brush.FontSize="15" />
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="110" IsEnabled="@AreFormationProfilesAvailable" Command.Click="ExecuteFormationProfiles" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Profiles" Brush="Party.Text.Tuple" Brush.FontSize="16" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" IsEnabled="@CanUndoFormationProfile" Command.Click="ExecuteUndoFormationProfile" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Undo" Brush="Party.Text.Tuple" Brush.FontSize="16" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+        </Children>
+      </ListPanel>
+      <FormationProfile.Dialog DataSource="{FormationProfileDialog}" />
+    </Children>
+  </Widget>
+</Prefab>

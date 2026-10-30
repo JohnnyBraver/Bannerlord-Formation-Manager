@@ -20,6 +20,12 @@ Run with restore after package or project changes:
 & .\scripts\build.ps1 -Restore
 ```
 
+## Profile tests and UI contracts
+
+Run the automated allocator and profile reliability suite with `& .\scripts\test.ps1` (add `-Restore` when dependencies are missing). The .NET test host requires local process communication; run outside a restrictive sandbox if it cannot connect.
+
+After building, run `& .\scripts\check-profile-ui.ps1 -ExerciseWorkflow` to check compiled view-model bindings, the two native screen insertion targets, the shared dialog, and the classifier coverage API. It also exercises the real compiled dialog's dirty review, Cancel, Discard/load, Save as, overwrite warning, warning toggle, and Save/load continuation against isolated fixture storage under `.tmp`. Omit the switch for structural checks only. See [profiles.md](profiles.md) for behavior and the remaining in-game acceptance checklist.
+
 ## Inspect Bannerlord APIs
 
 The inspector is a tiny compiled helper because direct PowerShell reflection can be blocked by constrained language mode.

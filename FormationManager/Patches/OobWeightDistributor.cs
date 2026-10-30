@@ -12,9 +12,6 @@ namespace FormationManager.Patches
         public static void DistributeWeights(OrderOfBattleVM viewModel, OobFormationLayout layout)
         {
             var settings = Settings.Instance;
-            if (!FormationAssignmentResolver.HasCustomDefaults(settings))
-                return;
-
             int[,] classCounts = GetClassCounts(layout);
             int[] totalByClass = GetTotals(classCounts);
 
