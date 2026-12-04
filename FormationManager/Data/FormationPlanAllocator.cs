@@ -181,12 +181,12 @@ namespace FormationManager.Data
             int allocated = 0;
             foreach (var pair in values.OrderBy(pair => pair.Key))
             {
-                int numerator = troopCount * pair.Value;
-                int count = numerator / total;
+                long numerator = (long)troopCount * pair.Value;
+                int count = (int)(numerator / total);
                 AddCount(allocation, pair.Key, count);
                 remainderStrategy?.RecordBaseAllocation(pair.Key, count);
                 allocated += count;
-                remainders[pair.Key] = numerator % total;
+                remainders[pair.Key] = (int)(numerator % total);
             }
 
             var excluded = new HashSet<int>();

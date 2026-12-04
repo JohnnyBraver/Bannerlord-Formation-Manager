@@ -1,12 +1,14 @@
 # Formation profiles
 
-Formation Manager 0.6 introduces named global profiles and requires Troop Classifier 0.3 or newer. The cleanup/profile-management tools remain deferred.
+Formation Manager 0.6 introduces named global profiles and requires an updated Troop Classifier 0.3 build or newer.
 
 ## Party screen
 
-The toolbar above the player's roster shows the working profile, an asterisk for local changes, and **Profiles**, **Save**, and **Save as** controls. Existing troop and role editors edit this campaign's configuration. Pending row-editor drafts survive closing the screen and restarting the game; saving a complete profile includes them.
+Expand your player hero in the Party roster. Below the hero’s name, you’ll find the working profile and the **Profiles**, **Save profile**, and **Save as** buttons. An asterisk marks local changes. Existing troop and role editors edit this campaign's configuration. Pending row-editor drafts survive closing the screen and restarting the game; saving a complete profile includes them.
 
-A new campaign starts **Blank** with no saved troop assignments or splits. Editing those creates an unnamed campaign profile, which must receive a name when saved to the library.
+A new campaign starts **Blank** with no saved troop assignments or splits. A troop using default placement starts with an empty advanced editor. Editing assignments or splits creates an unnamed campaign profile, which must receive a name when saved to the library.
+
+In **Profiles**, select a named profile and open **Manage** to copy its share code or delete it. Another player can copy the code and choose **Profiles → Manage → Import code**. Import adds a separately named profile to the library for review and loading. The code contains saved formation assignments and splits. Deleting a library profile keeps the current assignments and drafts of campaigns that used it.
 
 Loading another profile reviews uncovered troop types and unavailable/invalid rules. Troops handled by an explicit plan or an applicable custom weapon/role rule do not produce missing-assignment warnings. Troops that are merely absent from the party are not a conflict.
 
@@ -14,15 +16,15 @@ Replacing a modified configuration shows changes relative to the profile snapsho
 
 Overwriting a named profile updates the global library. Clean campaigns using it automatically adopt the newest revision on their next activation or deployment; campaigns with local edits retain those edits and show **Updated profile available**. The overwrite confirmation has a **Don't show again** option matched by **Show save warnings** in MCM. This preference never disables the unsaved-configuration replacement review.
 
-Party profiles contain troop assignments and splits, role splits, and saved inactive plans. Edit campaign-wide formation rules under **Mod Options**. Use MCM presets to switch between sets of rules. Older Party profiles with embedded rules offer a **Formation rules from …** preset in MCM. Interface preferences, advanced-editor autosave, managed-slider locks, the master enable switch, and overwrite-warning preferences are global.
+Party profiles contain troop assignments and splits, role splits, and saved inactive plans. Edit install-wide formation rules and preferences under **Mod Options**. Use MCM presets to switch between sets of rules. Existing campaigns and older Party profiles with embedded rules offer **Formation rules from …** presets in MCM. Applying a preset changes rules across campaigns.
 
-Profile dialogs use a separate input-focus layer and suppress the Party screen's shortcut polling while open. Escape closes the dialog without closing the Party screen. Informational rows are not selectable. The toolbar has its own space below the composition statistics, and long names have a full-name tooltip.
+Profile dialogs use a separate input-focus layer and suppress the Party screen's shortcut polling while open. Escape closes the dialog without closing the Party screen. Informational rows are not selectable. Profile controls and role plans share a panel in the expanded player hero row. **Clear** and **Restore** edit the role draft. **Save roles** applies it when **Autosave Formation Plans** is off. Long names have a full-name tooltip.
 
 Load previews separate blocking errors from inactive rules, unavailable troop definitions, and troops using default placement. Only blocking errors disable loading. Saved-rule summaries remain visible with an empty party. Identical saves do not create new revisions or ask for overwrite confirmation; Save as with a new name still creates a separate profile.
 
 ## Deployment and reinforcements
 
-The OOB **Profiles** control applies assignments and splits to the current battle and its reinforcements only. The battle uses the current campaign's formation rules. **Undo** restores the actual previous deployment, including troop membership and formation orders where the native API supports restoration.
+The OOB **Profiles** control applies assignments and splits to the current battle and its reinforcements only. The battle uses the install-wide formation rules from MCM. **Undo** restores the actual previous deployment, including troop membership and formation orders where the native API supports restoration.
 
 When Bannerlord gives the player native full general/OOB command, the mod can manage regular troops across the commanded army, regardless of clan. When the player is an army follower or sergeant, deployment, reinforcement routing, and mid-battle reassignment remain native. The mod never grants ownership or changes the player's command role. The previous allied-class opt-in settings are retired.
 

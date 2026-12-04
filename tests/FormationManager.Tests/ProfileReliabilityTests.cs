@@ -10,6 +10,48 @@ public sealed class ProfileReliabilityTests : IDisposable
     private static void Assign(CampaignProfileState state, int slot) => state.Working.Assignments["legionnaire"] = slot;
 
     [Fact]
+    public void Share_codes_import_assignments_without_campaign_options_or_overwriting_profiles()
+    {
+        var repository = Repository();
+        var state = repository.Activate("a");
+        Assign(state, 4);
+        state.Working.DeploymentPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 1, 5 });
+        string original = repository.SaveProfile("a", "Shared", null);
+        repository.Commit(db => db.Profiles[original].Configuration.Rules.Set("ArcherFormation", 7));
+
+        var imported = repository.ImportShareCode(repository.ExportShareCode(original));
+
+        Assert.Equal("Shared (2)", imported.Name);
+        Assert.Equal(4, imported.Configuration.Assignments["legionnaire"]);
+        Assert.Equal(new[] { 1, 5 }, imported.Configuration.DeploymentPlans["recruit"].FormationIndices);
+        Assert.Empty(imported.Configuration.Rules.Values);
+        Assert.Equal(original, repository.Database.Campaigns["a"].ProfileId);
+        Assert.Throws<InvalidDataException>(() => repository.ImportShareCode("FM1-???"));
+        Assert.Equal(2, repository.Database.Profiles.Count);
+    }
+
+    [Fact]
+    public void Deleting_a_profile_keeps_each_campaigns_working_copy_and_drafts()
+    {
+        var repository = Repository();
+        Assign(repository.Activate("a"), 4);
+        string id = repository.SaveProfile("a", "Shared", null);
+        repository.Activate("b");
+        repository.LoadProfile("b", id);
+        repository.Database.Campaigns["b"].PendingPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 0, 3 });
+
+        repository.DeleteProfile(id);
+
+        Assert.Empty(repository.Database.Profiles);
+        Assert.All(repository.Database.Campaigns.Values, state =>
+        {
+            Assert.Null(state.ProfileId);
+            Assert.Equal(4, state.Working.Assignments["legionnaire"]);
+        });
+        Assert.NotNull(repository.Database.Campaigns["b"].PendingPlans["recruit"]);
+    }
+
+    [Fact]
     public void Unknown_campaigns_start_blank_and_are_isolated()
     {
         var repository = Repository();
@@ -55,6 +97,33 @@ public sealed class ProfileReliabilityTests : IDisposable
         Assert.True(repository.Database.Profiles[id].Configuration.RoleAssignments.ContainsKey("ShockInfantry"));
         Assert.Empty(repository.Database.Campaigns["a"].PendingPlans);
         Assert.False(repository.Database.Campaigns["a"].HasLocalEdits);
+    }
+
+    [Fact]
+    public void Role_clear_and_restore_drafts_only_change_active_roles_when_applied()
+    {
+        var state = new CampaignProfileState();
+        const string role = "Lancer";
+        state.Working.RoleAssignments[role] = new RoleAssignment { SplitEnabled = true, FormationIndices = new() { 2, 4 } };
+        state.PendingPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 0, 3 });
+        state.PendingRoles[role] = null;
+
+        var cleared = state.Candidate();
+        Assert.Empty(cleared.RoleAssignments);
+        Assert.Contains(role, cleared.ArchivedRoleAssignments.Keys);
+        Assert.Contains(role, state.Working.RoleAssignments.Keys);
+        Assert.Empty(state.Working.ArchivedRoleAssignments);
+
+        state.ApplyPendingRoles(state.Working);
+        Assert.Empty(state.Working.RoleAssignments);
+        Assert.Empty(state.Working.DeploymentPlans);
+        state.PendingRoles[role] = state.Working.ArchivedRoleAssignments[role];
+
+        var restored = state.Candidate();
+        Assert.Equal(new[] { 2, 4 }, restored.RoleAssignments[role].FormationIndices);
+        Assert.Empty(restored.ArchivedRoleAssignments);
+        Assert.Empty(state.Working.RoleAssignments);
+        Assert.Contains(role, state.Working.ArchivedRoleAssignments.Keys);
     }
 
     [Fact]
@@ -312,6 +381,38 @@ public sealed class ProfileReliabilityTests : IDisposable
         Assert.Empty(ProfileLoadReport.Create(config, new[] { troop }).Messages);
     }
 
+    [Theory]
+    [InlineData(0, 3, false)]
+    [InlineData(3, 3, false)]
+    [InlineData(7, 7, true)]
+    public void Lancer_coverage_uses_its_own_slot_and_maps_legacy_zero_to_three(int lancerSlot, int effectiveSlot, bool covered)
+    {
+        var config = new ProfileConfiguration();
+        config.Rules.Set("UsePartyManagerRoleDefaults", true);
+        config.Rules.Set("MeleeCavalryRoleFormation", 5);
+        config.Rules.Values["LancerFormation"] = lancerSlot;
+        Assert.Equal(effectiveSlot, config.Rules.Get<int>("LancerFormation"));
+        var troop = Troop("lancer", "Lancer");
+        troop.NativeFormation = 2;
+
+        Assert.Equal(covered, ProfileCoverage.Resolve(config, troop).IsCovered);
+        Assert.True(ProfileLoadReport.Create(config, new[] { troop }).CanApply);
+    }
+
+    [Fact]
+    public void Blank_preview_can_show_default_placement_with_separate_counts()
+    {
+        var troop = Troop("recruit", "LightInfantry");
+        troop.Count = 160;
+        var report = ProfileLoadReport.Create(new ProfileConfiguration(), new[] { troop }, includeBlankPlacement: true);
+
+        var entry = Assert.Single(report.Entries);
+        Assert.Equal(ProfileReportCategory.DefaultPlacement, entry.Category);
+        Assert.Equal(troop.Name, entry.Text);
+        Assert.Equal(160, entry.TroopCount);
+        Assert.True(report.CanApply);
+    }
+
     [Fact]
     public void Blank_is_quiet_and_absent_troops_are_not_reported_as_unavailable()
     {
@@ -423,7 +524,7 @@ public sealed class ProfileReliabilityTests : IDisposable
         var report = ProfileLoadReport.Create(config, new[] { new ProfileTroopCoverage { TroopId = "recruit", Name = "Recruit", Count = 1 } });
         Assert.True(report.CanApply);
         Assert.Equal(ProfileReportCategory.DefaultPlacement, Assert.Single(report.Entries).Category);
-        Assert.Equal("Recruit — 1 troop", report.Entries[0].Text);
+        Assert.Equal("Recruit", report.Entries[0].Text);
         config.Assignments["bad"] = 8;
         Assert.Contains(ProfileLoadReport.Create(config, Array.Empty<ProfileTroopCoverage>()).Entries, e => e.Category == ProfileReportCategory.CannotLoad);
     }

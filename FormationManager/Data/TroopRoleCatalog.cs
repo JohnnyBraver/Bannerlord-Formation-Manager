@@ -23,6 +23,7 @@ namespace FormationManager.Data
             TroopRole.FootArcher,
             TroopRole.Crossbowman,
             TroopRole.MeleeCavalry,
+            TroopRole.Lancer,
             TroopRole.HorseArcher,
             TroopRole.MountedSkirmisher
         };
@@ -42,6 +43,7 @@ namespace FormationManager.Data
                 case TroopRole.FootArcher: return settings.FootArcherFormation;
                 case TroopRole.Crossbowman: return settings.CrossbowmanFormation;
                 case TroopRole.MeleeCavalry: return settings.MeleeCavalryRoleFormation;
+                case TroopRole.Lancer: return settings.LancerFormation;
                 case TroopRole.HorseArcher: return settings.HorseArcherRoleFormation;
                 case TroopRole.MountedSkirmisher: return settings.MountedSkirmisherFormation;
                 default: throw new ArgumentOutOfRangeException(nameof(role), role, null);
@@ -58,6 +60,7 @@ namespace FormationManager.Data
                 case TroopRole.HorseArcher:
                     return DeploymentFormationClass.HorseArcher;
                 case TroopRole.MeleeCavalry:
+                case TroopRole.Lancer:
                 case TroopRole.MountedSkirmisher:
                     return DeploymentFormationClass.Cavalry;
                 default:

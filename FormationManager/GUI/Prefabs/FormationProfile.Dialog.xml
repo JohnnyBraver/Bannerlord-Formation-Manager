@@ -5,24 +5,34 @@
         <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="980" SuggestedHeight="@DialogHeight" HorizontalAlignment="Center" VerticalAlignment="Center" Sprite="BlankWhiteSquare_9" Color="#30291FFF">
           <Children>
             <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="44" MarginTop="20" MarginLeft="30" MarginRight="30" Text="@Title" Brush="Party.Text.Tuple" Brush.FontSize="26" Brush.TextHorizontalAlignment="Center" />
-            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="94" MarginTop="70" MarginLeft="30" MarginRight="30" Text="@Message" Brush="Party.Text.Tuple" Brush.FontSize="17" />
+            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="70" MarginTop="70" MarginLeft="30" MarginRight="30" Text="@Message" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Left" />
             <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="44" MarginTop="166" MarginLeft="30" MarginRight="30" IsVisible="@ShowName" Sprite="BlankWhiteSquare_9" Color="#17130EFF"><Children><EditableTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="12" MarginRight="12" MarginTop="4" MarginBottom="4" RealText="@Name" MaxLength="100" Brush="Review.NameInput.Text" Brush.FontSize="22" /></Children></Widget>
-            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="@ReviewHeight" IsVisible="@HasRows" MarginTop="220" MarginLeft="30" MarginRight="30">
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="@ReviewHeight" IsVisible="@HasRows" MarginTop="@ReviewTop" MarginLeft="30" MarginRight="30">
               <Children>
                 <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginRight="24" ClipRect="ClipRect" InnerPanel="ClipRect\RowsList" VerticalScrollbar="..\Scrollbar\Scrollbar" MouseScrollAxis="Vertical" OnlyAcceptScrollEventIfCanScroll="true" AutoHideScrollBars="true">
                   <Children>
+                    <NavigationScopeTargeter ScopeID="FormationProfileItems" ScopeParent="..\ClipRect" ScopeMovements="Vertical" DownNavigationScope="FormationProfileControls" />
                     <Widget Id="ClipRect" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipContents="true">
                       <Children>
-                        <ListPanel Id="RowsList" DataSource="{Rows}" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="VerticalTopToBottom">
+                        <NavigatableListPanel Id="RowsList" DataSource="{Rows}" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="VerticalTopToBottom">
                           <ItemTemplate>
-                            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="62" MarginBottom="4">
+                            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="@RowHeight" UseSiblingIndexForNavigation="true">
                               <Children>
-                                <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsSelectable" IsSelected="@IsSelected" Command.Click="ExecuteSelect" Brush="Popup.SelectionElement.Tuple" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="12" MarginRight="12" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="16" /></Children></ButtonWidget>
-                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsInformational" MarginLeft="12" MarginRight="12" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="16" DoNotAcceptEvents="true" />
+                                <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginBottom="4" IsVisible="@IsSelectable" IsSelected="@IsSelected" Command.Click="ExecuteSelect" Brush="Popup.SelectionElement.Tuple" DoNotPassEventsToChildren="true">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="27" MarginLeft="14" MarginRight="14" MarginTop="2" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="19" Brush.TextHorizontalAlignment="Left" />
+                                    <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="20" MarginLeft="14" MarginRight="14" MarginTop="28" Text="@Detail" Brush="Party.Text.Tuple" Brush.FontSize="15" Brush.FontColor="#C4B39BFF" Brush.TextHorizontalAlignment="Left" />
+                                  </Children>
+                                </ButtonWidget>
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsHeading" MarginTop="10" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="22" Brush.FontColor="#E9BC75FF" Brush.TextHorizontalAlignment="Left" DoNotAcceptEvents="true" />
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsInformational" MarginLeft="12" MarginRight="130" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Left" DoNotAcceptEvents="true" />
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsNote" MarginLeft="12" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="16" Brush.FontColor="#C4B39BFF" Brush.TextHorizontalAlignment="Left" DoNotAcceptEvents="true" />
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsWarning" MarginLeft="12" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.FontColor="#F4C88FFF" Brush.TextHorizontalAlignment="Left" DoNotAcceptEvents="true" />
+                                <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="118" HorizontalAlignment="Right" IsVisible="@HasDetailValue" MarginRight="12" Text="@Value" Brush="Party.Text.Tuple" Brush.FontSize="17" Brush.FontColor="#C4B39BFF" Brush.TextHorizontalAlignment="Right" DoNotAcceptEvents="true" />
                               </Children>
                             </Widget>
                           </ItemTemplate>
-                        </ListPanel>
+                        </NavigatableListPanel>
                       </Children>
                     </Widget>
                   </Children>
@@ -31,13 +41,19 @@
               </Children>
             </Widget>
             <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="32" HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="78" IsVisible="@ShowSaveWarningToggle" StackLayout.LayoutMethod="HorizontalLeftToRight"><Children><ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="32" SuggestedHeight="32" IsSelected="@DontShowAgain" Brush="SPOptions.Checkbox.Empty.Button" ButtonType="Toggle" ToggleIndicator="ToggleIndicator" UpdateChildrenStates="true" DoNotPassEventsToChildren="true"><Children><ImageWidget Id="ToggleIndicator" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="SPOptions.Checkbox.Full.Button" /></Children></ButtonWidget><TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="280" MarginLeft="10" Text="Don't show this save warning again" Brush="Party.Text.Tuple" Brush.FontSize="16" /></Children></ListPanel>
-            <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="46" HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="20" StackLayout.LayoutMethod="HorizontalLeftToRight">
+            <NavigationScopeTargeter ScopeID="FormationProfileControls" ScopeParent="..\ProfileFooter" ScopeMovements="Horizontal" UpNavigationScope="FormationProfileItems" />
+            <Widget Id="ProfileFooter" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="46" VerticalAlignment="Bottom" MarginLeft="30" MarginRight="30" MarginBottom="20" DoNotAcceptEvents="true">
               <Children>
-                <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="260" IsEnabled="@CanContinue" Command.Click="ExecutePrimary" Brush="ButtonBrush1" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="@PrimaryText" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
-                <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="260" MarginLeft="10" IsVisible="@HasSecondary" Command.Click="ExecuteSecondary" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="@SecondaryText" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
-                <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180" MarginLeft="10" Command.Click="ExecuteCancel" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Cancel" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+                <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180" HorizontalAlignment="Left" IsVisible="@HasBack" GamepadNavigationIndex="0" Command.Click="ExecuteSecondary" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="@SecondaryText" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                  <Children>
+                    <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="220" IsVisible="@HasOtherAction" GamepadNavigationIndex="1" Command.Click="ExecuteSecondary" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="@SecondaryText" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+                    <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180" MarginLeft="10" GamepadNavigationIndex="2" Command.Click="ExecuteCancel" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Cancel" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+                    <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="260" MarginLeft="10" IsVisible="@HasPrimary" IsEnabled="@CanContinue" GamepadNavigationIndex="3" Command.Click="ExecutePrimary" Brush="ButtonBrush1" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="@PrimaryText" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+                  </Children>
+                </ListPanel>
               </Children>
-            </ListPanel>
+            </Widget>
           </Children>
         </Widget>
       </Children>

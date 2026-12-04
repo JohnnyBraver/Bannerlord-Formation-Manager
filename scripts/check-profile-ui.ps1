@@ -28,14 +28,10 @@ try {
     $dialogType = $modAssembly.GetType('FormationManager.UI.ProfileDialogVM', $true)
     $rowType = $modAssembly.GetType('FormationManager.UI.ProfileDialogRowVM', $true)
     $checks = @(
-        @{ Native='Modules\SandBox\GUI\Prefabs\Party\PartyScreen.xml'; XPath="descendant::BrushWidget[@Id='MainPartyPanel']/Children/PartySortController"; Extension='PartyProfileToolbar.xml'; Type='FormationManager.UI.PartyProfileMixin'; Before=$true },
+        @{ Native='Modules\SandBox\GUI\Prefabs\Party\PartyTroopTuple.xml'; XPath="descendant::InventoryTupleExtensionControlsWidget[@Id='Extension']"; Extension='PartyTroopTupleRolePlanEditor.xml'; Type='FormationManager.UI.PartyCharacterVMMixin'; HeroRow=$true },
         @{ Native='Modules\Native\GUI\Prefabs\OrderOfBattle\OrderOfBattle.xml'; XPath='descendant::OrderOfBattleScreenWidget/Children'; Extension='OobProfileToolbar.xml'; Type='FormationManager.UI.OobProfileMixin' }
     )
     $boundMembers = 0
-    [xml]$partyLayout = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\SandBox\GUI\Prefabs\Party\PartyScreen.xml') -Raw
-    foreach ($offsetTarget in @("descendant::ScrollablePanel[@Id='MainPartyScrollablePanel']", "descendant::Standard.VerticalScrollbar[@Id='MainPartyScrollbar']")) {
-        if ($partyLayout.SelectNodes($offsetTarget).Count -ne 1) { throw "Roster offset target is not unique: $offsetTarget" }
-    }
     function Assert-Bindings($document, $defaultType) {
         foreach ($attribute in $document.SelectNodes('//@*')) {
             $contextType = $defaultType
@@ -61,24 +57,19 @@ try {
         foreach ($node in $extension.DocumentElement.ChildNodes) {
             if ($node -isnot [System.Xml.XmlElement]) { continue }
             $toolbar = $native.ImportNode($node, $true)
-            if ($check.Before) {
-                $sort = $targets[0]
-                $toolbarPatch = [Activator]::CreateInstance($modAssembly.GetType('FormationManager.UI.PartyProfileToolbarPatch', $true))
-                if ($toolbarPatch.Type.ToString() -ne 'Prepend') { throw 'The native sort dropdown must draw above the profile toolbar.' }
-                [void]$sort.ParentNode.InsertBefore($toolbar, $sort)
-                $composition = $sort.ParentNode.SelectSingleNode('PartyComposition')
-                [xml]$compositionLayout = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\SandBox\GUI\Prefabs\Party\PartyComposition.xml') -Raw
-                [xml]$sortLayout = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\SandBox\GUI\Prefabs\Party\PartySortController.xml') -Raw
-                $compositionBottom = [int]$composition.MarginTop + [int]$compositionLayout.SelectSingleNode('//Constant[@Name="Icon.Height"]').Value
-                $sortBottom = [int]$sort.MarginTop + [int]$sortLayout.SelectSingleNode('//Widget[@Id="DropdownButtonContainer"]').SuggestedHeight
-                $toolbarTop = [int]$toolbar.MarginTop
-                $toolbarBottom = $toolbarTop + [int]$toolbar.SuggestedHeight
-                if ($toolbarTop -le [Math]::Max($compositionBottom, $sortBottom)) { throw 'The profile toolbar overlaps the native Party header.' }
-                foreach ($patchName in @('ProfileRosterOffsetPatch', 'ProfileScrollbarOffsetPatch')) {
-                    $offsetPatch = [Activator]::CreateInstance($modAssembly.GetType("FormationManager.UI.$patchName", $true))
-                    $margin = $offsetPatch.Attributes | Where-Object Name -eq 'MarginTop'
-                    if ($null -eq $margin -or [int]$margin.Value -le $toolbarBottom) { throw 'The player roster and scrollbar must start below the profile toolbar.' }
+            if ($check.HeroRow) {
+                $nativeExtension = $targets[0]
+                $heroPatch = [Activator]::CreateInstance($modAssembly.GetType('FormationManager.UI.PartyTroopTupleRolePlanEditorPatch', $true))
+                if ($heroPatch.Type.ToString() -ne 'Append' -or $nativeExtension.ParentNode.ParentNode.LocalName -ne 'PartyTroopTupleButtonWidget') { throw 'The combined panel must be a sibling of the native Hero row extension.' }
+                $profileControls = $toolbar.SelectSingleNode('Children/Widget[@Id="FormationProfileToolbar"]')
+                $roleSave = $toolbar.SelectSingleNode('Children/ButtonWidget[@Command.Click="ExecuteSaveRolePlan"]')
+                if ($toolbar.IsVisible -ne '@IsRolePlanEditorVisible' -or $null -eq $profileControls -or $profileControls.IsVisible -ne '@IsHeroProfileToolbarVisible' -or $null -eq $roleSave) { throw 'The Hero panel must contain both profile controls and role plans with their expected visibility.' }
+                foreach ($action in @('Save', 'Clear', 'Restore')) {
+                    $button = $toolbar.SelectSingleNode("Children/ButtonWidget[@Command.Click='Execute${action}RolePlan']")
+                    if ($null -eq $button -or $button.HasAttribute('IsVisible') -or $button.IsEnabled -ne "@Can${action}RolePlan") { throw "The $action role action must stay visible and use enabled state." }
                 }
+                if ([int]$profileControls.SuggestedHeight -gt [int]$roleSave.MarginTop) { throw 'Profile controls overlap the role actions.' }
+                [void]$nativeExtension.ParentNode.InsertAfter($toolbar, $nativeExtension)
             } else {
                 [void]$targets[0].AppendChild($toolbar)
             }
@@ -97,7 +88,7 @@ try {
     if ($reviewPanel.VerticalScrollbar -ne '..\Scrollbar\Scrollbar' -or -not $reviewPanel.ParentNode.SelectSingleNode('Standard.VerticalScrollbar[@Id="Scrollbar"]')) { throw 'The review panel must reference the scrollbar prefab beside it and reach its inner ScrollbarWidget.' }
     [xml]$scrollbarPrefab = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\Native\GUI\Prefabs\Standard\Standard.VerticalScrollbar.xml') -Raw
     if (-not $scrollbarPrefab.SelectSingleNode('/Prefab/Window/Widget/Children/ScrollbarWidget[@Id="Scrollbar"]')) { throw 'The installed standard scrollbar prefab has no matching ScrollbarWidget.' }
-    if ($reviewPanel.ClipRect -ne 'ClipRect' -or $reviewPanel.InnerPanel -ne 'ClipRect\RowsList' -or -not $reviewPanel.SelectSingleNode('Children/Widget[@Id="ClipRect" and @ClipContents="true"]/Children/ListPanel[@Id="RowsList" and @HeightSizePolicy="CoverChildren"]')) { throw 'The clipped review list must expand to the full height of its rows.' }
+    if ($reviewPanel.ClipRect -ne 'ClipRect' -or $reviewPanel.InnerPanel -ne 'ClipRect\RowsList' -or -not $reviewPanel.SelectSingleNode('Children/Widget[@Id="ClipRect" and @ClipContents="true"]/Children/NavigatableListPanel[@Id="RowsList" and @HeightSizePolicy="CoverChildren"]')) { throw 'The clipped review list must expand to the full height of its rows.' }
     if ($dialogXml.SelectNodes('//ButtonWidget[@IsVisible="@IsSelectable"]').Count -ne 1 -or $dialogXml.SelectNodes('//TextWidget[@IsVisible="@IsInformational"]').Count -ne 1) { throw 'Library selections and informational rows need distinct presentation.' }
     if (-not $modAssembly.GetType('FormationManager.UI.ProfileModalLayer')) { throw 'Missing modal input layer.' }
     $nativePartyAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $gameRoot 'Modules\SandBox\bin\Win64_Shipping_Client\SandBox.GauntletUI.dll'))
@@ -124,6 +115,7 @@ try {
         if (-not $filter.Invoke($null,[object[]]@($true))) { throw 'Party shortcut did not resume after modal close.' }
     } finally { $block.SetValue($null,$false) }
     $classifier = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[1] 'TroopClassifier.dll'))
+    if (-not [Enum]::IsDefined($classifier.GetType('TroopClassifier.TroopRole', $true), 'Lancer')) { throw 'Missing Lancer role in the classifier build.' }
     if (-not $classifier.GetType('TroopClassifier.TroopRoleClassifier',$true).GetMethod('ClassifyAll')) { throw 'Missing classifier equipment-variant API.' }
     Write-Output "Profile UI contract validated: $boundMembers compiled property/command bindings, both native insertion targets, shared dialog, and classifier API."
     if ($ExerciseWorkflow) {
@@ -141,12 +133,16 @@ try {
         $managerType.GetField('_repository',$flags).SetValue($null,$repository.psobject.BaseObject)
         $managerType.GetProperty('CampaignKey',$flags).GetSetMethod($true).Invoke($null,[object[]]@('ui'))
         $repository.Database.Profiles[$target].Configuration.Rules.Values['ArcherFormation'] = 7
+        $repository.Database.Campaigns['ui'].UsesInstallWideRules = $false
         $repository.Database.Campaigns['ui'].Working.Rules.Values['ArcherFormation'] = 5
         $battleConfiguration = $managerType.GetMethod('GetProfile',$flags).Invoke($null,[object[]]@($target))
-        if ($battleConfiguration.Rules.Values['ArcherFormation'] -ne 5) { throw 'Battle profile must use campaign formation rules.' }
+        if ($battleConfiguration.Rules.Values.ContainsKey('ArcherFormation')) { throw 'Battle profile must use install-wide formation rules.' }
         $settings = [Activator]::CreateInstance($modAssembly.GetType('FormationManager.Settings',$true))
         $legacyPreset = @($settings.GetBuiltInPresets() | Where-Object Id -eq "legacy-rules-$target")
         if ($legacyPreset.Count -ne 1 -or $legacyPreset[0].LoadPreset().ArcherFormation -ne 7) { throw 'Legacy formation rules must be available through MCM presets.' }
+        $campaignPreset = @($settings.GetBuiltInPresets() | Where-Object Id -eq 'legacy-campaign-rules-ui')
+        if ($campaignPreset.Count -ne 1 -or $campaignPreset[0].LoadPreset().ArcherFormation -ne 5) { throw 'Legacy campaign rules must remain available as an MCM preset.' }
+
         $dialog = $dialogType.GetConstructors()[0].Invoke([object[]]@($null))
         $repository.Database.Campaigns['ui'].Working.Assignments['fixture'] = 4
         $dialogType.GetField('_selectedId',$flags).SetValue($dialog,$target.psobject.BaseObject)
@@ -190,7 +186,28 @@ try {
         $originalRevision = $repository.Database.Profiles[$original].Revision
         $dialog.OpenSave($false,$continuation)
         if (-not $script:noopContinued -or $repository.Database.Profiles[$original].Revision -ne $originalRevision) { throw 'No-op save must preserve the continuation without making a new revision.' }
-        Write-Output 'Actual compiled dialog workflows passed: dirty review, Cancel, Discard/load, Save as, shared overwrite confirmation, warning toggle, and Save/load continuation.'
+        $dialog.OpenLibrary()
+        $dialog.ExecutePrimary()
+        if ($dialog.Title -notlike '*Blank*' -or $dialog.Message -notlike '*clears*' -or -not $dialog.Rows[0].IsHeading -or -not $dialog.HasBack) { throw 'Blank preview must explain the clearing effect and offer Back.' }
+        $dialog.ExecuteSecondary()
+        if ($dialog.Title -ne 'Formation profiles' -or $dialog.HasBack) { throw 'Back must return to the library.' }
+        $dialogType.GetField('_selectedId',$flags).SetValue($dialog,$original.psobject.BaseObject)
+        $dialogType.GetField('_selectedName',$flags).SetValue($dialog,'Original')
+        $dialog.ExecutePrimary()
+        if ($dialog.Title -notlike '*Original*' -or -not $dialog.HasBack) { throw 'The named profile must open its review.' }
+        $dialog.ExecuteSecondary()
+        $dialog.ExecuteSecondary()
+        if ($dialog.PrimaryText -ne 'Import code' -or $dialog.Rows.Count -ne 3 -or $dialog.Rows[0].Text -ne 'View current campaign' -or $dialog.Rows[1].Text -ne 'Copy share code') { throw 'Manage must offer campaign review, sharing and import.' }
+        $dialog.Rows[0].ExecuteSelect()
+        if ($dialog.Title -ne 'Current campaign' -or $dialog.HasPrimary -or -not $dialog.HasBack -or $dialog.Rows.Count -lt 20) { throw 'Manage must offer a read-only campaign settings view.' }
+        $dialog.ExecuteSecondary()
+        $dialog.Rows[2].ExecuteSelect()
+        if ($dialog.Title -notlike 'Delete*' -or -not $repository.Database.Profiles.ContainsKey($original)) { throw 'Delete must ask for confirmation.' }
+        $assignmentBeforeDelete = $repository.Database.Campaigns['ui'].Working.Assignments['fixture']
+        $dialog.ExecutePrimary()
+        if ($repository.Database.Profiles.ContainsKey($original) -or $repository.Database.Campaigns['ui'].Working.Assignments['fixture'] -ne $assignmentBeforeDelete) { throw "Deleting a profile must keep the campaign assignments. Title=$($dialog.Title) Message=$($dialog.Message)" }
+        $dialog.ExecuteCancel()
+        Write-Output 'Actual compiled dialog workflows passed, including profile management navigation and delete confirmation.'
     }
 }
 finally { [AppDomain]::CurrentDomain.remove_AssemblyResolve($resolver) }

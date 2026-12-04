@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Bannerlord.UIExtenderEx.Attributes;
 using FormationManager.Data;
@@ -14,14 +15,31 @@ using TroopClassifier;
 
 namespace FormationManager.UI
 {
+    internal enum ProfileDialogRowKind { Detail, Heading, Note, Warning }
+
     internal sealed class ProfileDialogRowVM : ViewModel
     {
         private readonly Action? _select;
+        private readonly ProfileDialogRowKind _kind;
         private bool _selected;
-        public ProfileDialogRowVM(string text, Action? select = null) { Text = text; _select = select; }
+        public ProfileDialogRowVM(string text, Action? select = null, ProfileDialogRowKind kind = ProfileDialogRowKind.Detail, string detail = "", string value = "")
+        {
+            Text = text;
+            _select = select;
+            _kind = kind;
+            Detail = detail;
+            Value = value;
+        }
         [DataSourceProperty] public string Text { get; }
+        [DataSourceProperty] public string Detail { get; }
+        [DataSourceProperty] public string Value { get; }
+        [DataSourceProperty] public bool HasDetailValue => IsInformational && Value.Length > 0;
         [DataSourceProperty] public bool IsSelectable => _select != null;
-        [DataSourceProperty] public bool IsInformational => _select == null;
+        [DataSourceProperty] public bool IsInformational => !IsSelectable && _kind == ProfileDialogRowKind.Detail;
+        [DataSourceProperty] public bool IsHeading => _kind == ProfileDialogRowKind.Heading;
+        [DataSourceProperty] public bool IsNote => _kind == ProfileDialogRowKind.Note;
+        [DataSourceProperty] public bool IsWarning => _kind == ProfileDialogRowKind.Warning;
+        [DataSourceProperty] public int RowHeight => IsSelectable ? 58 : IsHeading ? 44 : IsWarning ? 42 : 33;
         [DataSourceProperty] public bool IsSelected { get => _selected; set { _selected = value; OnPropertyChanged(nameof(IsSelected)); } }
         [DataSourceMethod] public void ExecuteSelect() => _select?.Invoke();
     }
@@ -42,8 +60,10 @@ namespace FormationManager.UI
         public static ProfileDialogVM? Active { get; private set; }
         [DataSourceProperty] public bool HasRows => Rows.Count > 0;
         [DataSourceProperty] public int DialogHeight => HasRows ? 760 : ShowName ? 340 : 380;
-        [DataSourceProperty] public int ReviewHeight => ShowSaveWarningToggle ? 360 : 420;
-        [DataSourceProperty] public bool HasScrollbar => Rows.Count * 66 > ReviewHeight;
+        [DataSourceProperty] public int ReviewTop => ShowName ? 220 : 148;
+        private int RowsHeight => Rows.Sum(row => row.RowHeight);
+        [DataSourceProperty] public int ReviewHeight => Math.Min(RowsHeight, ShowSaveWarningToggle ? 490 : ShowName ? 420 : 532);
+        [DataSourceProperty] public bool HasScrollbar => RowsHeight > ReviewHeight;
         public event Action<bool>? OpenChanged;
         public void CheckEscape(TaleWorlds.ScreenSystem.ScreenLayer layer) => _modal?.CheckEscape(layer);
 
@@ -52,8 +72,11 @@ namespace FormationManager.UI
         [DataSourceProperty] public string Title { get; private set; } = string.Empty;
         [DataSourceProperty] public string Message { get; private set; } = string.Empty;
         [DataSourceProperty] public string PrimaryText { get; private set; } = "Continue";
+        [DataSourceProperty] public bool HasPrimary => PrimaryText.Length > 0;
         [DataSourceProperty] public string SecondaryText { get; private set; } = string.Empty;
         [DataSourceProperty] public bool HasSecondary => _secondary != null;
+        [DataSourceProperty] public bool HasBack => HasSecondary && SecondaryText == "Back";
+        [DataSourceProperty] public bool HasOtherAction => HasSecondary && !HasBack;
         [DataSourceProperty] public bool CanContinue { get; private set; } = true;
         [DataSourceProperty] public bool ShowName { get; private set; }
         [DataSourceProperty] public bool ShowSaveWarningToggle { get; private set; }
@@ -84,56 +107,136 @@ namespace FormationManager.UI
 
         private void Notify()
         {
-            foreach (string property in new[] { nameof(IsOpen), nameof(Title), nameof(Message), nameof(PrimaryText), nameof(SecondaryText), nameof(HasSecondary), nameof(CanContinue), nameof(ShowName), nameof(ShowSaveWarningToggle), nameof(HasRows), nameof(DialogHeight), nameof(ReviewHeight), nameof(HasScrollbar) }) OnPropertyChanged(property);
+            foreach (string property in new[] { nameof(IsOpen), nameof(Title), nameof(Message), nameof(PrimaryText), nameof(HasPrimary), nameof(SecondaryText), nameof(HasSecondary), nameof(HasBack), nameof(HasOtherAction), nameof(CanContinue), nameof(ShowName), nameof(ShowSaveWarningToggle), nameof(HasRows), nameof(DialogHeight), nameof(ReviewTop), nameof(ReviewHeight), nameof(HasScrollbar) }) OnPropertyChanged(property);
         }
 
-        public void OpenLibrary()
+        public void OpenLibrary() => ShowLibrary(null);
+
+        private void BackToLibrary() => ShowLibrary(_selectedId);
+
+        private void ShowLibrary(string? selectedId)
         {
             if (!ProfileManager.HasCampaign) { ProfileManager.ActivateCampaign(); if (!ProfileManager.HasCampaign) return; }
             if (_oob != null && !MissionGuards.HasFullPlayerCommand(Mission.Current)) return;
             _afterSave = null;
             _selectedId = null; _selectedName = "Blank";
-            Show("Formation profiles", _oob == null ? "Choose saved troop assignments and splits for this campaign. Manage formation settings in Mod Options." : "Choose troop assignments and splits for this battle and its reinforcements. The battle uses your current formation settings.", "Review", Preview);
+            Show("Formation profiles", "Select a profile, then choose Review to see what it will apply.", "Review", Preview,
+                secondary: _oob == null ? "Manage" : string.Empty, secondaryAction: _oob == null ? OpenManagement : (Action?)null);
             AddProfileRow(null, "Blank", "No saved assignments or splits");
             foreach (var profile in ProfileManager.Repository!.Database.Profiles.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
-                AddProfileRow(profile.Id, profile.Name, "Revision " + profile.Revision);
-            Rows[0].IsSelected = true;
+            {
+                var row = AddProfileRow(profile.Id, profile.Name, ProfileText.Summary(profile.Configuration, includeRules: false));
+                if (profile.Id == selectedId) row.ExecuteSelect();
+            }
+            Rows[0].IsSelected = _selectedId == null;
             Notify();
         }
 
-        private void AddProfileRow(string? id, string name, string detail)
+        private ProfileDialogRowVM AddProfileRow(string? id, string name, string detail)
         {
             ProfileDialogRowVM? row = null;
-            row = new ProfileDialogRowVM(name + " · " + detail, () =>
+            row = new ProfileDialogRowVM(name, () =>
             {
                 _selectedId = id; _selectedName = name;
                 foreach (var item in Rows) item.IsSelected = item == row;
-            });
+            }, detail: detail);
             Rows.Add(row);
+            return row;
         }
 
-        private void Preview()
+        private void OpenManagement()
         {
-            var configuration = ProfileManager.GetProfile(_selectedId);
-            var report = ProfileLoadReport.Create(configuration, Roster(configuration), id => MBObjectManager.Instance.GetObject<CharacterObject>(id) != null,
-                id => MBObjectManager.Instance.GetObject<CharacterObject>(id)?.Name.ToString());
-            var rows = new List<string> { ProfileText.Summary(configuration, includeRules: false) };
-            if (_selectedName.StartsWith("Imported ", StringComparison.Ordinal)) rows.Add(ProfileText.ImportedDescription);
+            bool hasSelection = _selectedId != null && ProfileManager.Repository!.Database.Profiles.ContainsKey(_selectedId);
+            Show(hasSelection ? "Manage “" + _selectedName + "”" : "Manage formation profiles",
+                hasSelection ? "Share or delete this saved profile, or import a share code from your clipboard."
+                    : "Import a share code from your clipboard. Select a named profile in the library to share or delete it.",
+                "Import code", ImportFromClipboard, secondary: "Back", secondaryAction: BackToLibrary);
+            Rows.Add(new ProfileDialogRowVM("View current campaign", () => Run(() => ShowProfilePreview(currentCampaign: true))));
+            if (hasSelection)
+            {
+                Rows.Add(new ProfileDialogRowVM("Copy share code", () => Run(CopyShareCode)));
+                Rows.Add(new ProfileDialogRowVM("Delete profile…", () => Run(ConfirmDelete)));
+            }
+            Notify();
+        }
+
+        private void CopyShareCode()
+        {
+            if (_selectedId == null) return;
+
+            string code = ProfileManager.Repository!.ExportShareCode(_selectedId);
+            TaleWorlds.InputSystem.Input.SetClipboardText(code);
+            Show("Share code copied", "Send the code to another player. They can copy it and choose Profiles → Manage → Import code.",
+                string.Empty, null, secondary: "Back", secondaryAction: OpenManagement);
+        }
+
+        private void ImportFromClipboard()
+        {
+            var profile = ProfileManager.Repository!.ImportShareCode(TaleWorlds.InputSystem.Input.GetClipboardText() ?? string.Empty);
+            _selectedId = profile.Id;
+            _selectedName = profile.Name;
+            Show("Profile imported", "“" + profile.Name + "” is now in your profile library. Review it before applying it to your party.",
+                "Review", Preview, secondary: "Back", secondaryAction: OpenLibrary);
+        }
+
+        private void ConfirmDelete()
+        {
+            if (_selectedId == null) return;
+
+            string id = _selectedId;
+            Show("Delete “" + _selectedName + "”?", "This removes the saved profile from the library. Campaigns using it keep their current assignments and drafts.",
+                "Delete", () => { ProfileManager.DeleteNamed(id); OpenLibrary(); }, secondary: "Back", secondaryAction: OpenManagement);
+        }
+
+        private void Preview() => ShowProfilePreview(currentCampaign: false);
+
+        private void ShowProfilePreview(bool currentCampaign)
+        {
+            var configuration = currentCampaign ? ProfileManager.CampaignState!.Working.Clone() : ProfileManager.GetProfile(_selectedId);
+            if (currentCampaign) configuration.Rules = ProfileManager.CaptureRules();
+            bool blank = !currentCampaign && _selectedId == null;
+            var report = ProfileLoadReport.Create(configuration, Roster(configuration), id => MBObjectManager.Instance?.GetObject<CharacterObject>(id) != null,
+                id => MBObjectManager.Instance?.GetObject<CharacterObject>(id)?.Name.ToString(), includeBlankPlacement: blank);
+            var rows = new List<ProfileDialogRowVM>
+            {
+                new("Overview", kind: ProfileDialogRowKind.Heading),
+                new(blank ? "No saved assignments or splits" : ProfileText.Summary(configuration, includeRules: false))
+            };
+            if (!currentCampaign && _selectedName.StartsWith("Imported ", StringComparison.Ordinal))
+                rows.Add(new ProfileDialogRowVM(ProfileText.ImportedDescription, kind: ProfileDialogRowKind.Note));
+
+            var savedRules = ProfileDiff.Describe(new ProfileConfiguration(), configuration, includeRules: false);
             foreach (ProfileReportCategory category in Enum.GetValues(typeof(ProfileReportCategory)))
             {
+                if (category == ProfileReportCategory.DefaultPlacement && savedRules.Count > 0)
+                {
+                    rows.Add(new ProfileDialogRowVM(currentCampaign ? "Current assignments and splits" : "Saved assignments and splits", kind: ProfileDialogRowKind.Heading));
+                    rows.AddRange(savedRules.Select(rule => new ProfileDialogRowVM(DisplayNames(rule.Replace(": role/default rules → ", ": ").Replace(": default → ", ": ")))));
+                }
                 var entries = report.Entries.Where(e => e.Category == category).ToArray();
                 if (entries.Length == 0) continue;
-                rows.Add(category == ProfileReportCategory.CannotLoad ? "Cannot load" : category == ProfileReportCategory.RulesNotApplied ? "Rules not applied" : category == ProfileReportCategory.UnavailableTroops ? "Unavailable troops" : "Default placement");
-                rows.AddRange(entries.Select(e => e.Text));
+                string heading = category == ProfileReportCategory.CannotLoad ? "Cannot load" : category == ProfileReportCategory.RulesNotApplied ? "Rules not applied" : category == ProfileReportCategory.UnavailableTroops ? "Unavailable troops" : "Default placement";
+                rows.Add(new ProfileDialogRowVM(heading, kind: ProfileDialogRowKind.Heading));
+                var kind = category == ProfileReportCategory.DefaultPlacement ? ProfileDialogRowKind.Detail : ProfileDialogRowKind.Warning;
+                rows.AddRange(entries.Select(entry => new ProfileDialogRowVM(entry.Text, kind: kind,
+                    value: entry.TroopCount is int count ? count + (count == 1 ? " troop" : " troops") : string.Empty)));
             }
-            int defaults = report.Entries.Count(e => e.Category == ProfileReportCategory.DefaultPlacement);
-            var savedRules = ProfileDiff.Describe(new ProfileConfiguration(), configuration, includeRules: false);
-            if (savedRules.Count > 0) { rows.Add("Saved assignments and splits"); rows.AddRange(savedRules); }
-            string message = !report.CanApply ? "This profile cannot be loaded. Review the problems below." : defaults > 0
-                ? defaults + (defaults == 1 ? " troop type will" : " troop types will") + " use default placement with these assignments and your current formation rules."
-                : "Review this profile's saved assignments and splits.";
-            Show("Load “" + _selectedName + "”", message,
-                _oob == null ? "Load profile" : "Apply to battle", report.CanApply ? RequestLoad : (Action?)null, rows, "Back", OpenLibrary);
+            if (currentCampaign)
+            {
+                rows.Add(new ProfileDialogRowVM("Install-wide formation rules (MCM)", kind: ProfileDialogRowKind.Heading));
+                foreach (string rule in FormationRuleSettings.Defaults.Keys)
+                    rows.Add(new ProfileDialogRowVM(ProfileText.Label(rule), value: ProfileText.Value(rule, configuration.Rules.Get<int>(rule))));
+            }
+
+            string message = currentCampaign ? "Review this campaign’s committed assignments alongside the install-wide formation rules."
+                : !report.CanApply ? "This profile cannot be loaded. Review the problems below."
+                : blank ? (_oob == null ? "Loading Blank clears your current profile assignments, splits, and drafts." : "Applying Blank clears profile assignments and splits for this battle.")
+                : (_oob == null ? "Loading this profile replaces your current profile assignments and splits." : "Applying this profile replaces the assignments and splits for this battle.");
+            Show(currentCampaign ? "Current campaign" : (_oob == null ? "Load “" : "Apply “") + _selectedName + "”", message,
+                currentCampaign ? string.Empty : _oob == null ? "Load profile" : "Apply to battle", !currentCampaign && report.CanApply ? RequestLoad : (Action?)null,
+                secondary: "Back", secondaryAction: currentCampaign ? OpenManagement : BackToLibrary);
+            foreach (var row in rows) Rows.Add(row);
+            Notify();
         }
 
         private void RequestLoad()
@@ -237,7 +340,7 @@ namespace FormationManager.UI
                         PossibleRoles = group.Select(a => (configuration.Rules.Get<bool>("UseSpawnedEquipmentClassification") ? TroopRoleClassifier.Classify(a) : TroopRoleClassifier.Classify(a.Character)).ToString()).Distinct().ToArray()
                     }).ToArray();
             }
-            var roster = MobileParty.MainParty?.MemberRoster;
+            var roster = Campaign.Current == null ? null : MobileParty.MainParty?.MemberRoster;
             if (roster == null) return Array.Empty<ProfileTroopCoverage>();
             return roster.GetTroopRoster().Where(t => t.Character != null && TroopControlScope.IsEligibleTroop(t.Character) && t.Number > 0)
                 .Select(t => new ProfileTroopCoverage { TroopId = t.Character.StringId, Name = t.Character.Name.ToString(), Count = t.Number,
@@ -263,6 +366,7 @@ namespace FormationManager.UI
         private void Run(Action? action)
         {
             try { action?.Invoke(); }
+            catch (InvalidDataException ex) { Message = ex.Message; OnPropertyChanged(nameof(Message)); }
             catch (Exception ex) { Data.Logger.Log("[Profiles] Dialog operation failed: " + ex); Message = "This action could not be completed. Check the Formation Manager log for details."; OnPropertyChanged(nameof(Message)); }
         }
         [DataSourceMethod] public void ExecuteToggleWarning() { DontShowAgain = !DontShowAgain; }

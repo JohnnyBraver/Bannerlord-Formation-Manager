@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -10,6 +12,16 @@ namespace FormationManager.Data
     /// <summary>Single atomic document keeps shared revisions and campaign baselines consistent.</summary>
     public sealed class ProfileRepository
     {
+        private const string SharePrefix = "FM1-";
+        private const int MaxShareCodeLength = 262144;
+        private const int MaxSharePayloadLength = 196608;
+
+        private sealed class SharedProfile
+        {
+            public string? Name { get; set; }
+            public ProfileConfiguration? Configuration { get; set; }
+        }
+
         private readonly string _directory;
         private readonly Action<string, string> _write;
         public ProfileDatabase Database { get; private set; }
@@ -88,7 +100,7 @@ namespace FormationManager.Data
 
         public CampaignProfileState Activate(string key)
         {
-            if (!Database.Campaigns.ContainsKey(key)) Commit(db => db.Campaigns[key] = new CampaignProfileState());
+            if (!Database.Campaigns.ContainsKey(key)) Commit(db => db.Campaigns[key] = new CampaignProfileState { UsesInstallWideRules = true });
             RefreshCleanCampaign(key);
             return Database.Campaigns[key];
         }
@@ -110,6 +122,98 @@ namespace FormationManager.Data
 
         public void LoadProfile(string campaignKey, string? profileId)
             => Commit(db => SetLoaded(db.Campaigns[campaignKey], profileId == null ? null : db.Profiles[profileId]));
+
+        public void DeleteProfile(string id)
+        {
+            Commit(db =>
+            {
+                if (!db.Profiles.Remove(id)) throw new InvalidOperationException("Profile no longer exists.");
+                foreach (var state in db.Campaigns.Values.Where(state => state.ProfileId == id))
+                {
+                    state.ProfileId = null;
+                    state.LoadedName = "Blank";
+                    state.LoadedRevision = 0;
+                    state.LoadedSnapshot = new ProfileConfiguration();
+                }
+            });
+        }
+
+        public string ExportShareCode(string id)
+        {
+            var profile = Database.Profiles[id];
+            var configuration = profile.Configuration.Clone();
+            configuration.Rules = new FormationRuleSettings();
+            byte[] payload = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(new SharedProfile { Name = profile.Name, Configuration = configuration }));
+            if (payload.Length > MaxSharePayloadLength) throw new InvalidDataException("This profile is too large to share as a code.");
+            using var compressed = new MemoryStream();
+            using (var gzip = new GZipStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+                gzip.Write(payload, 0, payload.Length);
+            string code = SharePrefix + Convert.ToBase64String(compressed.ToArray());
+            if (code.Length > MaxShareCodeLength) throw new InvalidDataException("This profile is too large to share as a code.");
+            return code;
+        }
+
+        public ProfileSnapshot ImportShareCode(string code)
+        {
+            code = code.Trim();
+            if (code.Length > MaxShareCodeLength || !code.StartsWith(SharePrefix, StringComparison.Ordinal))
+                throw new InvalidDataException("Copy a Formation Manager share code first.");
+
+            SharedProfile? shared;
+            try
+            {
+                using var compressed = new MemoryStream(Convert.FromBase64String(code.Substring(SharePrefix.Length)));
+                using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
+                using var payload = new MemoryStream();
+                var buffer = new byte[4096];
+                int read;
+                while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    if (payload.Length + read > MaxSharePayloadLength) throw new InvalidDataException("The shared profile exceeds the size limit.");
+                    payload.Write(buffer, 0, read);
+                }
+                string json = new UTF8Encoding(false, true).GetString(payload.ToArray());
+                shared = JsonConvert.DeserializeObject<SharedProfile>(json, new JsonSerializerSettings
+                {
+                    MaxDepth = 32,
+                    CheckAdditionalContent = true,
+                    MetadataPropertyHandling = MetadataPropertyHandling.Ignore
+                });
+            }
+            catch (Exception ex) when (ex is FormatException || ex is DecoderFallbackException || ex is JsonException)
+            {
+                throw new InvalidDataException("The share code is incomplete or invalid.", ex);
+            }
+
+            string name = shared?.Name?.Trim() ?? string.Empty;
+            if (name.Length == 0 || name.Length > 100 || name.Any(char.IsControl) || shared?.Configuration == null)
+                throw new InvalidDataException("The share code does not contain a valid profile name and configuration.");
+
+            var configuration = shared.Configuration;
+            configuration.Rules = new FormationRuleSettings();
+            ValidateConfiguration(configuration);
+            foreach (var plan in configuration.DeploymentPlans.Values.Concat(configuration.ArchivedDeploymentPlans.Values).Concat(configuration.PausedDeploymentPlans.Values))
+            {
+                FormationPlanNormalizer.Normalize(plan);
+                if (plan.FormationTargets.Values.Sum(value => (long)value) > int.MaxValue ||
+                    plan.FormationWeights.Values.Any(value => value > 100))
+                    throw new InvalidDataException("The share code contains formation targets or weights outside the supported range.");
+            }
+            if (!ProfileLoadReport.Create(configuration, Array.Empty<ProfileTroopCoverage>()).CanApply)
+                throw new InvalidDataException("The share code contains invalid formation assignments.");
+
+            var profile = new ProfileSnapshot { Name = name, Configuration = configuration };
+            Commit(db =>
+            {
+                for (int index = 2; db.Profiles.Values.Any(p => string.Equals(p.Name, profile.Name, StringComparison.OrdinalIgnoreCase)); index++)
+                {
+                    string suffix = " (" + index + ")";
+                    profile.Name = name.Substring(0, Math.Min(name.Length, 100 - suffix.Length)).TrimEnd() + suffix;
+                }
+                db.Profiles.Add(profile.Id, profile);
+            });
+            return profile;
+        }
 
         public string SaveProfile(string campaignKey, string name, string? overwriteId)
         {

@@ -20,11 +20,6 @@ namespace FormationManager.Data
             get => ProfileManager.ActiveConfiguration.RoleAssignments;
             set => ProfileManager.ActiveConfiguration.RoleAssignments = value;
         }
-        private static Dictionary<string, RoleAssignment> _archivedRoleAssignments
-        {
-            get => ProfileManager.ActiveConfiguration.ArchivedRoleAssignments;
-            set => ProfileManager.ActiveConfiguration.ArchivedRoleAssignments = value;
-        }
         public static void Load(string heroId)
         {
             // Kept as a compatibility entry point; hero IDs no longer identify campaigns.
@@ -153,28 +148,6 @@ namespace FormationManager.Data
             GetOrCreateRoleAssignment(role).SplitEnabled = enabled;
         }
 
-        public static bool CanRestoreRoleAssignments => !HasAnyRoleAssignments && _archivedRoleAssignments.Count > 0;
-
-        /// <summary>Archives the saved role plan so it can be restored from the party screen.</summary>
-        public static void ClearRoleAssignments()
-        {
-            if (_roleAssignments.Count == 0)
-                return;
-
-            _archivedRoleAssignments = CloneRoleAssignments(_roleAssignments);
-            _roleAssignments.Clear();
-        }
-
-        public static bool RestoreRoleAssignments()
-        {
-            if (!CanRestoreRoleAssignments)
-                return false;
-
-            _roleAssignments = CloneRoleAssignments(_archivedRoleAssignments);
-            _archivedRoleAssignments.Clear();
-            return true;
-        }
-
         public static void SetRoleAssignment(TroopRole role, int formationIndex)
         {
             if (!FormationPlanNormalizer.IsValidFormationIndex(formationIndex))
@@ -254,18 +227,6 @@ namespace FormationManager.Data
             }
             return assignment;
         }
-
-        private static Dictionary<string, RoleAssignment> CloneRoleAssignments(Dictionary<string, RoleAssignment> source)
-            => source.ToDictionary(
-                pair => pair.Key,
-                pair => new RoleAssignment
-                {
-                    PrimaryFormation = pair.Value.PrimaryFormation,
-                    SecondaryFormation = pair.Value.SecondaryFormation,
-                    FormationIndices = pair.Value.FormationIndices?.ToList(),
-                    SplitSize = pair.Value.SplitSize,
-                    SplitEnabled = pair.Value.SplitEnabled
-                });
 
         public static bool TryGetDeploymentPlan(string troopId, out TroopDeploymentPlan? plan)
         {

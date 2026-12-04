@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -18,7 +17,6 @@ namespace FormationManager.Data
         private static string _sessionKey = "session:" + Guid.NewGuid().ToString("N");
         private static Mission? _battleMission;
         private static BattleProfileContext? _battle;
-        private static Settings? _liveSettings;
         private static bool _pendingFlush;
         private static float _flushElapsed;
         private static Campaign? _campaignObject;
@@ -37,16 +35,14 @@ namespace FormationManager.Data
             (CampaignState.HasLocalEdits ? " *" : string.Empty) +
             (_repository!.HasUpdate(CampaignKey!) ? " · Updated profile available" : string.Empty);
 
-        public static FormationRuleSettings CaptureLegacySettings()
+        public static FormationRuleSettings CaptureRules()
         {
             var rules = new FormationRuleSettings();
-            var settings = Settings.Instance;
+            var settings = Settings.Instance ?? new Settings();
             foreach (string key in FormationRuleSettings.Defaults.Keys)
             {
                 var property = typeof(Settings).GetProperty(key)!;
-                int value = settings != null ? Convert.ToInt32(property.GetValue(settings)) : FormationRuleSettings.Defaults[key];
-                if (settings == null && (key == "UsePartyManagerRoleDefaults" || key == "AutoReassignmentEnabled" || key == "BacklineReassignmentEnabled")) value = 1;
-                rules.Set(key, value);
+                rules.Set(key, Convert.ToInt32(property.GetValue(settings)));
             }
             return rules;
         }
@@ -58,12 +54,11 @@ namespace FormationManager.Data
             {
                 if (_repository == null)
                 {
-                    var legacySettings = CaptureLegacySettings();
+                    var legacySettings = CaptureRules();
                     _repository = new ProfileRepository(ConfigDirectory);
                     var errors = _repository.ImportLegacy(legacySettings);
                     if (errors.Count > 0) ReportError("Some legacy profiles could not be imported: " + string.Join("; ", errors));
                 }
-                _liveSettings = Settings.Instance;
                 string key = ReferenceEquals(_campaignObject, Campaign.Current) && CampaignKey != null
                     ? CampaignKey : _repository.ResolveCampaign(Campaign.Current.UniqueGameId, MBSaveLoad.ActiveSaveSlotName, _sessionKey);
                 bool switched = CampaignKey != key;
@@ -81,26 +76,15 @@ namespace FormationManager.Data
             }
         }
 
-        public static bool TryGetSetting<T>(Settings owner, string name, out T value)
+        public static ProfileDatabase? GetStoredProfiles()
         {
-            if (ReferenceEquals(owner, _liveSettings) && CampaignState is { } state)
+            if (_repository != null) return _repository.Database;
+            try { return new ProfileRepository(ConfigDirectory).Database; }
+            catch (Exception ex)
             {
-                value = state.Working.Rules.Get<T>(name);
-                return true;
+                Logger.Log("[Profiles] Could not read legacy presets: " + ex.Message);
+                return null;
             }
-            value = default!;
-            return false;
-        }
-
-        public static void SetSetting<T>(Settings owner, string name, T value, ref T fallback)
-        {
-            // MCM constructs settings copies for defaults and serialization. Those must not edit the campaign.
-            if (!ReferenceEquals(owner, _liveSettings) || CampaignState is not { } state) { fallback = value; return; }
-            if (Equals(state.Working.Rules.Get<T>(name), value)) return;
-            state.Working.Rules.Set(name, value);
-            Battle?.Configuration.Rules.Set(name, value);
-            _pendingFlush = true;
-            PersistWorking();
         }
 
         public static void PersistWorking()
@@ -155,10 +139,16 @@ namespace FormationManager.Data
             Changed?.Invoke();
         }
 
+        public static void DeleteNamed(string id)
+        {
+            _repository!.DeleteProfile(id);
+            Changed?.Invoke();
+        }
+
         public static ProfileConfiguration GetProfile(string? id)
         {
             var configuration = id == null ? new ProfileConfiguration() : _repository!.Database.Profiles[id].Configuration.Clone();
-            if (CampaignState is { } state) configuration.Rules = state.Working.Rules.Clone();
+            configuration.Rules = CaptureRules();
             return configuration;
         }
 
@@ -169,28 +159,22 @@ namespace FormationManager.Data
             PersistWorking();
         }
 
-        public static void StageRole(string role, RoleAssignment? plan)
-        {
-            if (CampaignState == null) return;
-            CampaignState.PendingRoles[role] = plan == null ? null : JsonConvert.DeserializeObject<RoleAssignment>(JsonConvert.SerializeObject(plan));
-            PersistWorking();
-        }
-
         public static void ClearPlanDraft(string troopId) => CampaignState?.PendingPlans.Remove(troopId);
-        public static void ClearRoleDrafts() => CampaignState?.PendingRoles.Clear();
 
         public static BattleProfileContext EnsureBattle(Mission mission)
         {
             if (_battleMission == mission && _battle != null) return _battle;
             RefreshForDeployment();
             _battleMission = mission;
-            _battle = new BattleProfileContext(CampaignState?.Working.Clone() ?? new ProfileConfiguration(), CampaignState?.LoadedName ?? "Blank");
+            var configuration = CampaignState?.Working.Clone() ?? new ProfileConfiguration();
+            configuration.Rules = CaptureRules();
+            _battle = new BattleProfileContext(configuration, CampaignState?.LoadedName ?? "Blank");
             return _battle;
         }
 
         public static void SetBattle(Mission mission, BattleProfileContext context)
         {
-            if (CampaignState is { } state) context.Configuration.Rules = state.Working.Rules.Clone();
+            context.Configuration.Rules = CaptureRules();
             _battleMission = mission;
             _battle = context;
             Changed?.Invoke();

@@ -16,7 +16,13 @@ namespace FormationManager.Data
     internal static class FormationAssignmentResolver
     {
         public static bool HasCustomDefaults(Settings? settings)
-            => ProfileManager.ActiveConfiguration.HasPlacementRules || ProfileManager.Battle?.ReinforcementProportions.Count > 0;
+            => HasPlacementRules(settings) || ProfileManager.Battle?.ReinforcementProportions.Count > 0;
+
+        private static bool HasPlacementRules(Settings? settings)
+            => ProfileManager.ActiveConfiguration.HasPlacementAssignments(settings?.ShowAdvancedFormationEditor ?? true) ||
+                (settings != null && (settings.UsePartyManagerRoleDefaults || settings.AutoReassignmentEnabled ||
+                    settings.InfantryFormation != 1 || settings.ArcherFormation != 2 || settings.CavalryFormation != 3 ||
+                    settings.HorseArcherRoleFormation != 4));
 
         /// <summary>
         /// Returns only formations explicitly active in the troop's plan. For a
@@ -125,7 +131,7 @@ namespace FormationManager.Data
             var source = ProfileCoverage.Resolve(ProfileManager.ActiveConfiguration, new ProfileTroopCoverage
             {
                 TroopId = character.StringId, NativeFormation = GetVanillaFormationIndex(character.DefaultFormationClass), PossibleRoles = new[] { role.ToString() }
-            });
+            }, ProfileManager.Battle?.Configuration.Rules ?? ProfileManager.CaptureRules());
             return new AssignmentResolution(source.Source, source.Detail, ResolveFormationIndex(agent, character, settings));
         }
 
@@ -133,7 +139,7 @@ namespace FormationManager.Data
         {
             if (character == null)
                 return 0;
-            if (!ProfileManager.ActiveConfiguration.HasPlacementRules)
+            if (!HasPlacementRules(settings))
                 return GetVanillaFormationIndex(character.DefaultFormationClass);
 
             if (TryGetConfiguredDefaultFormationIndex(agent, character, settings, out int formationIndex))

@@ -18,7 +18,7 @@ namespace FormationManager.Data
             ["ShockInfantryFormation"] = 1, ["PikeInfantryFormation"] = 1,
             ["SkirmisherFormation"] = 1, ["SpearInfantryFormation"] = 1,
             ["FootArcherFormation"] = 2, ["CrossbowmanFormation"] = 2,
-            ["MeleeCavalryRoleFormation"] = 3, ["HorseArcherRoleFormation"] = 4,
+            ["MeleeCavalryRoleFormation"] = 3, ["LancerFormation"] = 3, ["HorseArcherRoleFormation"] = 4,
             ["MountedSkirmisherFormation"] = 3, ["AutoReassignmentEnabled"] = 0,
             ["UseTroopRoleDefaultsForMountChanges"] = 0, ["HorseArcherRemountFormation"] = 4,
             ["InfantryFormation"] = 1, ["ArcherFormation"] = 2, ["CavalryFormation"] = 3,
@@ -30,6 +30,7 @@ namespace FormationManager.Data
         public T Get<T>(string name)
         {
             int value = Values.TryGetValue(name, out int stored) ? stored : Defaults[name];
+            if (name == "LancerFormation" && value == 0) value = Defaults[name];
             if (typeof(T) == typeof(bool)) return (T)(object)(value != 0);
             return (T)(object)value;
         }
@@ -41,7 +42,7 @@ namespace FormationManager.Data
             else Values[name] = number;
         }
 
-        public bool IsCustom(string name) => Values.TryGetValue(name, out int value) && value != Defaults[name];
+        public bool IsCustom(string name) => Values.ContainsKey(name) && Get<int>(name) != Defaults[name];
 
         public FormationRuleSettings Clone() => new() { Values = new Dictionary<string, int>(Values) };
     }
@@ -78,13 +79,15 @@ namespace FormationManager.Data
         }
 
         [JsonIgnore]
-        public bool HasPlacementRules => Assignments.Count > 0 || SecondaryAssignments.Count > 0 ||
-            (Rules.Get<bool>("ShowAdvancedFormationEditor") && DeploymentPlans.Count > 0) ||
-            RoleAssignments.Values.Any(r => r.FormationIndices?.Any(FormationPlanNormalizer.IsValidFormationIndex) == true ||
-                FormationPlanNormalizer.IsValidFormationIndex(r.PrimaryFormation) || FormationPlanNormalizer.IsValidFormationIndex(r.SecondaryFormation)) ||
+        public bool HasPlacementRules => HasPlacementAssignments(Rules.Get<bool>("ShowAdvancedFormationEditor")) ||
             Rules.Get<bool>("UsePartyManagerRoleDefaults") || Rules.Get<bool>("AutoReassignmentEnabled") ||
             Rules.IsCustom("InfantryFormation") || Rules.IsCustom("ArcherFormation") || Rules.IsCustom("CavalryFormation") ||
             Rules.IsCustom("HorseArcherRoleFormation");
+
+        internal bool HasPlacementAssignments(bool advancedPlansEnabled) => Assignments.Count > 0 || SecondaryAssignments.Count > 0 ||
+            (advancedPlansEnabled && DeploymentPlans.Count > 0) ||
+            RoleAssignments.Values.Any(r => r.FormationIndices?.Any(FormationPlanNormalizer.IsValidFormationIndex) == true ||
+                FormationPlanNormalizer.IsValidFormationIndex(r.PrimaryFormation) || FormationPlanNormalizer.IsValidFormationIndex(r.SecondaryFormation));
 
         public string Fingerprint(bool includeRules = true)
         {
@@ -146,6 +149,8 @@ namespace FormationManager.Data
 
     public sealed class CampaignProfileState
     {
+        // Older campaign rules remain stored so they can be loaded as an MCM preset.
+        public bool UsesInstallWideRules { get; set; }
         public string? ProfileId { get; set; }
         public string LoadedName { get; set; } = "Blank";
         public int LoadedRevision { get; set; }
@@ -169,12 +174,28 @@ namespace FormationManager.Data
                     result.PausedDeploymentPlans.Remove(pair.Key);
                 }
             }
+            ApplyPendingRoles(result);
+            return result;
+        }
+
+        internal void ApplyPendingRoles(ProfileConfiguration configuration)
+        {
+            if (PendingRoles.Count == 0) return;
+
+            var previous = configuration.RoleAssignments;
+            var next = new Dictionary<string, RoleAssignment>(previous);
             foreach (var pair in PendingRoles)
             {
-                if (pair.Value == null) result.RoleAssignments.Remove(pair.Key);
-                else result.RoleAssignments[pair.Key] = JsonConvert.DeserializeObject<RoleAssignment>(JsonConvert.SerializeObject(pair.Value))!;
+                if (pair.Value == null) next.Remove(pair.Key);
+                else next[pair.Key] = JsonConvert.DeserializeObject<RoleAssignment>(JsonConvert.SerializeObject(pair.Value))!;
             }
-            return result;
+
+            if (next.Count == 0 && previous.Count > 0)
+                configuration.ArchivedRoleAssignments = previous;
+            else if (next.Count > 0)
+                configuration.ArchivedRoleAssignments.Clear();
+
+            configuration.RoleAssignments = next;
         }
 
         [JsonIgnore] public bool HasLocalEdits => Candidate().Fingerprint(includeRules: false) != LoadedSnapshot.Fingerprint(includeRules: false);

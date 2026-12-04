@@ -5,20 +5,25 @@
 ### Added
 
 - Save named formation profiles from the Party screen with troop assignments, simple and advanced splits, and role splits. The profile review shows pending edits and warns before overwriting a shared profile.
+- Share saved profiles with clipboard codes. The Party profile library can import codes and delete saved profiles while keeping each campaign's working assignments and drafts.
 - Apply a profile in Order of Battle for the current battle and its reinforcements. Undo restores the previous deployment. Manual deployment changes also guide where matching reinforcements arrive.
 - Configure a separate horse archer formation for remounting. **Use Troop Role Defaults for Mount Changes** lets mounting and dismounting use equipment-based role defaults.
 
 ### Changed
 
-- Formation settings are managed through MCM. Party and battle profiles use the current campaign's settings. Older profiles with embedded settings offer a **Formation rules from …** preset in MCM.
+- MCM formation rules and preferences apply across all campaigns. Existing campaign rules and older profile rules remain available as **Formation rules from …** MCM presets.
 - Formation management requires Bannerlord's full general command. It covers regular troops in the commanded army, including allied reinforcements. Army followers and sergeants use native formation handling. The allied troop opt-ins have been retired.
 - The advanced editor keeps **Save**, **Clear**, and **Restore** in fixed positions. Save can apply a preview directly. With autosave off, Clear stages the removal and Restore can recover the active plan before it is cleared. Turning off advanced plans suspends their use until the setting is re-enabled.
-- Requires Troop Classifier v0.3.0. Profile coverage checks all possible equipment roles when spawned-equipment classification is enabled.
+- **Lancers** are available in Party role plans and MCM defaults. Mounted melee troops with a couchable polearm can get their own formation. Lancers default to formation III and can be assigned to formations I–VIII.
+- Requires the updated Troop Classifier v0.3.0 build with Lancer support. Profile coverage checks all possible equipment roles when spawned-equipment classification is enabled.
 
 ### Fixed
 
 - Riders stay in their formation while a player-issued Dismount order is active. Losing a mount in combat still allows reassignment when that order is inactive.
-- The Party profile toolbar has a dedicated row below the native controls. The profile review scrollbar scrolls through the full list, and modal shortcuts stay within the dialog.
+- Expand your player hero in the Party roster to access profile controls and role formation plans in one panel. The role editor uses native formation highlights and keeps **Save roles**, **Clear**, and **Restore** in fixed positions. The **Autosave Formation Plans** setting applies to both role and advanced troop plans.
+- The profile review scrollbar scrolls through the full list, and modal shortcuts stay within the dialog.
+- Default-placement rows start with an empty advanced editor, and role badges refresh when a profile is loaded. The profile review lists troop types using default placement.
+- Profile previews group the overview, notices, saved assignments, and default placement. Loading Blank explains what it clears before you apply it.
 
 ## [v0.5.3] - 2026-10-16
 

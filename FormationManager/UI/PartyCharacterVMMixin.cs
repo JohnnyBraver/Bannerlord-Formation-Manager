@@ -40,13 +40,41 @@ namespace FormationManager.UI
         private readonly AdvancedFormationPlanDraft _draft = new();
         private readonly Dictionary<TroopRole, int[]> _rolePlanDraft = new();
         private readonly Dictionary<TroopRole, bool> _roleSplitEnabledDraft = new();
-        private bool _hasRolePlanDraftChanges;
         private string _formationLabel = "—";
         private string _secondaryFormationLabel = "+";
         private bool _isFormationBadgeVisible;
         private bool _isSecondaryFormationBadgeVisible;
         private int _selectedCustomFormationIndex = -1;
         private bool _lastKnownSelected;
+        private ProfileDialogVM? _profileDialog;
+
+        [DataSourceProperty] public bool IsHeroProfileToolbarVisible => IsPlayerHeroRow &&
+            ViewModel?.IsSelected == true && ProfileManager.HasCampaign && Settings.Instance?.ModEnabled == true;
+        [DataSourceProperty] public string FormationProfileCaption => ProfileManager.Caption;
+        [DataSourceProperty] public TaleWorlds.Core.ViewModelCollection.Information.HintViewModel FormationProfileHint =>
+            new(new TaleWorlds.Localization.TextObject(ProfileManager.Caption));
+
+        [DataSourceMethod] public void ExecuteFormationProfiles()
+        {
+            if (IsHeroProfileToolbarVisible) (_profileDialog ??= new ProfileDialogVM()).OpenLibrary();
+        }
+
+        [DataSourceMethod] public void ExecuteSaveFormationProfile() => OpenProfileSave(false);
+        [DataSourceMethod] public void ExecuteSaveFormationProfileAs() => OpenProfileSave(true);
+
+        private void OpenProfileSave(bool saveAs)
+        {
+            if (IsHeroProfileToolbarVisible) (_profileDialog ??= new ProfileDialogVM()).OpenSave(saveAs);
+        }
+
+        private void RefreshHeroProfileToolbar()
+        {
+            if (!IsPlayerHeroRow) return;
+            OnPropertyChanged(nameof(IsHeroProfileToolbarVisible));
+            OnPropertyChanged(nameof(FormationProfileCaption));
+            OnPropertyChanged(nameof(FormationProfileHint));
+        }
+
 
         public PartyCharacterVMMixin(PartyCharacterVM vm) : base(vm)
         {
@@ -57,6 +85,7 @@ namespace FormationManager.UI
             vm.PropertyChanged += OnViewModelPropertyChanged;
             _lastKnownSelected = vm.IsSelected;
             ProfileManager.Replaced += OnProfileReplaced;
+            if (IsPlayerHeroRow) ProfileManager.Changed += RefreshHeroProfileToolbar;
             RestorePendingRoles();
             Refresh();
         }
@@ -65,31 +94,46 @@ namespace FormationManager.UI
         {
             _draft.Reset();
             _selectedCustomFormationIndex = -1;
-            _rolePlanDraft.Clear();
-            _roleSplitEnabledDraft.Clear();
-            _hasRolePlanDraftChanges = false;
             RestorePendingRoles();
             Refresh();
+            if (IsPlayerHeroRow) RefreshRolePlanBindings();
         }
 
         private void RestorePendingRoles()
         {
+            _rolePlanDraft.Clear();
+            _roleSplitEnabledDraft.Clear();
             if (ProfileManager.CampaignState == null) return;
             foreach (var pair in ProfileManager.CampaignState.PendingRoles)
             {
                 if (!Enum.TryParse(pair.Key, out TroopRole role)) continue;
-                _roleSplitEnabledDraft[role] = pair.Value?.SplitEnabled == true;
-                _rolePlanDraft[role] = pair.Value?.FormationIndices?.ToArray() ?? Array.Empty<int>();
-                _hasRolePlanDraftChanges = true;
+                int[] slots = pair.Value == null ? Array.Empty<int>() : ProfileConfiguration.RoleSlots(pair.Value);
+                _roleSplitEnabledDraft[role] = pair.Value != null && (pair.Value.SplitEnabled || pair.Value.SplitSize > 0 || slots.Length > 0);
+                _rolePlanDraft[role] = slots;
             }
         }
 
         private void PersistRoleDraft(TroopRole role)
         {
             int[] slots = GetDisplayedRoleAssignments(role);
-            ProfileManager.StageRole(role.ToString(), GetDisplayedRoleSplitEnabled(role)
-                ? new RoleAssignment { SplitEnabled = true, FormationIndices = slots.ToList(), PrimaryFormation = slots.Length > 0 ? slots[0] : -1, SecondaryFormation = slots.Length > 1 ? slots[1] : -1 }
-                : null);
+            var state = ProfileManager.CampaignState;
+            if (state == null) return;
+
+            string key = role.ToString();
+            if (GetDisplayedRoleSplitEnabled(role))
+                state.PendingRoles[key] = new RoleAssignment
+                {
+                    SplitEnabled = true,
+                    FormationIndices = slots.ToList(),
+                    PrimaryFormation = slots.Length > 0 ? slots[0] : -1,
+                    SecondaryFormation = slots.Length > 1 ? slots[1] : -1
+                };
+            else if (state.Working.RoleAssignments.ContainsKey(key))
+                state.PendingRoles[key] = null;
+            else
+                state.PendingRoles.Remove(key);
+
+            FinishRoleEdit();
         }
 
         [DataSourceProperty]
@@ -122,9 +166,23 @@ namespace FormationManager.UI
 
         [DataSourceProperty] public bool IsRolePlanBadgeVisible => IsPlayerHeroRow && FormationAssignmentStore.HasAnyRoleAssignments;
         [DataSourceProperty] public bool IsRolePlanEditorVisible => IsPlayerHeroRow && (ViewModel?.IsSelected ?? false);
-        [DataSourceProperty] public bool HasUnsavedRolePlanChanges => _hasRolePlanDraftChanges;
-        [DataSourceProperty] public bool HasRolePlan => FormationAssignmentStore.HasAnyRoleAssignments;
-        [DataSourceProperty] public bool CanRestoreRolePlan => FormationAssignmentStore.CanRestoreRoleAssignments;
+        [DataSourceProperty] public bool CanSaveRolePlan => ProfileManager.CampaignState?.PendingRoles.Count > 0;
+        [DataSourceProperty] public bool CanClearRolePlan => ProfileManager.HasCampaign;
+
+        [DataSourceProperty]
+        public bool CanRestoreRolePlan
+        {
+            get
+            {
+                if (ProfileManager.CampaignState is not { } state) return false;
+                if (state.Working.RoleAssignments.Count > 0) return state.PendingRoles.Count > 0;
+
+                var archive = state.Working.ArchivedRoleAssignments;
+                return archive.Count > 0 && (state.PendingRoles.Count != archive.Count || archive.Any(pair =>
+                    !state.PendingRoles.TryGetValue(pair.Key, out var draft) || draft == null ||
+                    !ProfileConfiguration.RoleSlots(pair.Value).OrderBy(slot => slot).SequenceEqual(ProfileConfiguration.RoleSlots(draft).OrderBy(slot => slot))));
+            }
+        }
         [DataSourceProperty] public string LightInfantryRoleSplitLabel => GetRoleSplitLabel(TroopRole.LightInfantry);
         [DataSourceProperty] public bool IsLightInfantryRoleGridVisible => IsRoleGridVisible(TroopRole.LightInfantry);
         [DataSourceProperty] public bool IsLightInfantryRoleFormation1Selected => IsRoleFormationMarked(TroopRole.LightInfantry, 0);
@@ -215,6 +273,16 @@ namespace FormationManager.UI
         [DataSourceProperty] public bool IsMeleeCavalryRoleFormation6Selected => IsRoleFormationMarked(TroopRole.MeleeCavalry, 5);
         [DataSourceProperty] public bool IsMeleeCavalryRoleFormation7Selected => IsRoleFormationMarked(TroopRole.MeleeCavalry, 6);
         [DataSourceProperty] public bool IsMeleeCavalryRoleFormation8Selected => IsRoleFormationMarked(TroopRole.MeleeCavalry, 7);
+        [DataSourceProperty] public string LancerRoleSplitLabel => GetRoleSplitLabel(TroopRole.Lancer);
+        [DataSourceProperty] public bool IsLancerRoleGridVisible => IsRoleGridVisible(TroopRole.Lancer);
+        [DataSourceProperty] public bool IsLancerRoleFormation1Selected => IsRoleFormationMarked(TroopRole.Lancer, 0);
+        [DataSourceProperty] public bool IsLancerRoleFormation2Selected => IsRoleFormationMarked(TroopRole.Lancer, 1);
+        [DataSourceProperty] public bool IsLancerRoleFormation3Selected => IsRoleFormationMarked(TroopRole.Lancer, 2);
+        [DataSourceProperty] public bool IsLancerRoleFormation4Selected => IsRoleFormationMarked(TroopRole.Lancer, 3);
+        [DataSourceProperty] public bool IsLancerRoleFormation5Selected => IsRoleFormationMarked(TroopRole.Lancer, 4);
+        [DataSourceProperty] public bool IsLancerRoleFormation6Selected => IsRoleFormationMarked(TroopRole.Lancer, 5);
+        [DataSourceProperty] public bool IsLancerRoleFormation7Selected => IsRoleFormationMarked(TroopRole.Lancer, 6);
+        [DataSourceProperty] public bool IsLancerRoleFormation8Selected => IsRoleFormationMarked(TroopRole.Lancer, 7);
         [DataSourceProperty] public string HorseArcherRoleSplitLabel => GetRoleSplitLabel(TroopRole.HorseArcher);
         [DataSourceProperty] public bool IsHorseArcherRoleGridVisible => IsRoleGridVisible(TroopRole.HorseArcher);
         [DataSourceProperty] public bool IsHorseArcherRoleFormation1Selected => IsRoleFormationMarked(TroopRole.HorseArcher, 0);
@@ -235,94 +303,6 @@ namespace FormationManager.UI
         [DataSourceProperty] public bool IsMountedSkirmisherRoleFormation6Selected => IsRoleFormationMarked(TroopRole.MountedSkirmisher, 5);
         [DataSourceProperty] public bool IsMountedSkirmisherRoleFormation7Selected => IsRoleFormationMarked(TroopRole.MountedSkirmisher, 6);
         [DataSourceProperty] public bool IsMountedSkirmisherRoleFormation8Selected => IsRoleFormationMarked(TroopRole.MountedSkirmisher, 7);
-        [DataSourceProperty] public string LightInfantryRoleFormation1Label => GetRoleFormationLabel(TroopRole.LightInfantry, 0);
-        [DataSourceProperty] public string LightInfantryRoleFormation2Label => GetRoleFormationLabel(TroopRole.LightInfantry, 1);
-        [DataSourceProperty] public string LightInfantryRoleFormation3Label => GetRoleFormationLabel(TroopRole.LightInfantry, 2);
-        [DataSourceProperty] public string LightInfantryRoleFormation4Label => GetRoleFormationLabel(TroopRole.LightInfantry, 3);
-        [DataSourceProperty] public string LightInfantryRoleFormation5Label => GetRoleFormationLabel(TroopRole.LightInfantry, 4);
-        [DataSourceProperty] public string LightInfantryRoleFormation6Label => GetRoleFormationLabel(TroopRole.LightInfantry, 5);
-        [DataSourceProperty] public string LightInfantryRoleFormation7Label => GetRoleFormationLabel(TroopRole.LightInfantry, 6);
-        [DataSourceProperty] public string LightInfantryRoleFormation8Label => GetRoleFormationLabel(TroopRole.LightInfantry, 7);
-        [DataSourceProperty] public string ShieldInfantryRoleFormation1Label => GetRoleFormationLabel(TroopRole.ShieldInfantry, 0);
-        [DataSourceProperty] public string ShieldInfantryRoleFormation2Label => GetRoleFormationLabel(TroopRole.ShieldInfantry, 1);
-        [DataSourceProperty] public string ShieldInfantryRoleFormation3Label => GetRoleFormationLabel(TroopRole.ShieldInfantry, 2);
-        [DataSourceProperty] public string ShieldInfantryRoleFormation4Label => GetRoleFormationLabel(TroopRole.ShieldInfantry, 3);
-        [DataSourceProperty] public string ShieldInfantryRoleFormation5Label => GetRoleFormationLabel(TroopRole.ShieldInfantry, 4);
-        [DataSourceProperty] public string ShieldInfantryRoleFormation6Label => GetRoleFormationLabel(TroopRole.ShieldInfantry, 5);
-        [DataSourceProperty] public string ShieldInfantryRoleFormation7Label => GetRoleFormationLabel(TroopRole.ShieldInfantry, 6);
-        [DataSourceProperty] public string ShieldInfantryRoleFormation8Label => GetRoleFormationLabel(TroopRole.ShieldInfantry, 7);
-        [DataSourceProperty] public string ShockInfantryRoleFormation1Label => GetRoleFormationLabel(TroopRole.ShockInfantry, 0);
-        [DataSourceProperty] public string ShockInfantryRoleFormation2Label => GetRoleFormationLabel(TroopRole.ShockInfantry, 1);
-        [DataSourceProperty] public string ShockInfantryRoleFormation3Label => GetRoleFormationLabel(TroopRole.ShockInfantry, 2);
-        [DataSourceProperty] public string ShockInfantryRoleFormation4Label => GetRoleFormationLabel(TroopRole.ShockInfantry, 3);
-        [DataSourceProperty] public string ShockInfantryRoleFormation5Label => GetRoleFormationLabel(TroopRole.ShockInfantry, 4);
-        [DataSourceProperty] public string ShockInfantryRoleFormation6Label => GetRoleFormationLabel(TroopRole.ShockInfantry, 5);
-        [DataSourceProperty] public string ShockInfantryRoleFormation7Label => GetRoleFormationLabel(TroopRole.ShockInfantry, 6);
-        [DataSourceProperty] public string ShockInfantryRoleFormation8Label => GetRoleFormationLabel(TroopRole.ShockInfantry, 7);
-        [DataSourceProperty] public string PikeInfantryRoleFormation1Label => GetRoleFormationLabel(TroopRole.PikeInfantry, 0);
-        [DataSourceProperty] public string PikeInfantryRoleFormation2Label => GetRoleFormationLabel(TroopRole.PikeInfantry, 1);
-        [DataSourceProperty] public string PikeInfantryRoleFormation3Label => GetRoleFormationLabel(TroopRole.PikeInfantry, 2);
-        [DataSourceProperty] public string PikeInfantryRoleFormation4Label => GetRoleFormationLabel(TroopRole.PikeInfantry, 3);
-        [DataSourceProperty] public string PikeInfantryRoleFormation5Label => GetRoleFormationLabel(TroopRole.PikeInfantry, 4);
-        [DataSourceProperty] public string PikeInfantryRoleFormation6Label => GetRoleFormationLabel(TroopRole.PikeInfantry, 5);
-        [DataSourceProperty] public string PikeInfantryRoleFormation7Label => GetRoleFormationLabel(TroopRole.PikeInfantry, 6);
-        [DataSourceProperty] public string PikeInfantryRoleFormation8Label => GetRoleFormationLabel(TroopRole.PikeInfantry, 7);
-        [DataSourceProperty] public string SkirmisherRoleFormation1Label => GetRoleFormationLabel(TroopRole.Skirmisher, 0);
-        [DataSourceProperty] public string SkirmisherRoleFormation2Label => GetRoleFormationLabel(TroopRole.Skirmisher, 1);
-        [DataSourceProperty] public string SkirmisherRoleFormation3Label => GetRoleFormationLabel(TroopRole.Skirmisher, 2);
-        [DataSourceProperty] public string SkirmisherRoleFormation4Label => GetRoleFormationLabel(TroopRole.Skirmisher, 3);
-        [DataSourceProperty] public string SkirmisherRoleFormation5Label => GetRoleFormationLabel(TroopRole.Skirmisher, 4);
-        [DataSourceProperty] public string SkirmisherRoleFormation6Label => GetRoleFormationLabel(TroopRole.Skirmisher, 5);
-        [DataSourceProperty] public string SkirmisherRoleFormation7Label => GetRoleFormationLabel(TroopRole.Skirmisher, 6);
-        [DataSourceProperty] public string SkirmisherRoleFormation8Label => GetRoleFormationLabel(TroopRole.Skirmisher, 7);
-        [DataSourceProperty] public string FootArcherRoleFormation1Label => GetRoleFormationLabel(TroopRole.FootArcher, 0);
-        [DataSourceProperty] public string FootArcherRoleFormation2Label => GetRoleFormationLabel(TroopRole.FootArcher, 1);
-        [DataSourceProperty] public string FootArcherRoleFormation3Label => GetRoleFormationLabel(TroopRole.FootArcher, 2);
-        [DataSourceProperty] public string FootArcherRoleFormation4Label => GetRoleFormationLabel(TroopRole.FootArcher, 3);
-        [DataSourceProperty] public string FootArcherRoleFormation5Label => GetRoleFormationLabel(TroopRole.FootArcher, 4);
-        [DataSourceProperty] public string FootArcherRoleFormation6Label => GetRoleFormationLabel(TroopRole.FootArcher, 5);
-        [DataSourceProperty] public string FootArcherRoleFormation7Label => GetRoleFormationLabel(TroopRole.FootArcher, 6);
-        [DataSourceProperty] public string FootArcherRoleFormation8Label => GetRoleFormationLabel(TroopRole.FootArcher, 7);
-        [DataSourceProperty] public string CrossbowmanRoleFormation1Label => GetRoleFormationLabel(TroopRole.Crossbowman, 0);
-        [DataSourceProperty] public string CrossbowmanRoleFormation2Label => GetRoleFormationLabel(TroopRole.Crossbowman, 1);
-        [DataSourceProperty] public string CrossbowmanRoleFormation3Label => GetRoleFormationLabel(TroopRole.Crossbowman, 2);
-        [DataSourceProperty] public string CrossbowmanRoleFormation4Label => GetRoleFormationLabel(TroopRole.Crossbowman, 3);
-        [DataSourceProperty] public string CrossbowmanRoleFormation5Label => GetRoleFormationLabel(TroopRole.Crossbowman, 4);
-        [DataSourceProperty] public string CrossbowmanRoleFormation6Label => GetRoleFormationLabel(TroopRole.Crossbowman, 5);
-        [DataSourceProperty] public string CrossbowmanRoleFormation7Label => GetRoleFormationLabel(TroopRole.Crossbowman, 6);
-        [DataSourceProperty] public string CrossbowmanRoleFormation8Label => GetRoleFormationLabel(TroopRole.Crossbowman, 7);
-        [DataSourceProperty] public string MeleeCavalryRoleFormation1Label => GetRoleFormationLabel(TroopRole.MeleeCavalry, 0);
-        [DataSourceProperty] public string MeleeCavalryRoleFormation2Label => GetRoleFormationLabel(TroopRole.MeleeCavalry, 1);
-        [DataSourceProperty] public string MeleeCavalryRoleFormation3Label => GetRoleFormationLabel(TroopRole.MeleeCavalry, 2);
-        [DataSourceProperty] public string MeleeCavalryRoleFormation4Label => GetRoleFormationLabel(TroopRole.MeleeCavalry, 3);
-        [DataSourceProperty] public string MeleeCavalryRoleFormation5Label => GetRoleFormationLabel(TroopRole.MeleeCavalry, 4);
-        [DataSourceProperty] public string MeleeCavalryRoleFormation6Label => GetRoleFormationLabel(TroopRole.MeleeCavalry, 5);
-        [DataSourceProperty] public string MeleeCavalryRoleFormation7Label => GetRoleFormationLabel(TroopRole.MeleeCavalry, 6);
-        [DataSourceProperty] public string MeleeCavalryRoleFormation8Label => GetRoleFormationLabel(TroopRole.MeleeCavalry, 7);
-        [DataSourceProperty] public string HorseArcherRoleFormation1Label => GetRoleFormationLabel(TroopRole.HorseArcher, 0);
-        [DataSourceProperty] public string HorseArcherRoleFormation2Label => GetRoleFormationLabel(TroopRole.HorseArcher, 1);
-        [DataSourceProperty] public string HorseArcherRoleFormation3Label => GetRoleFormationLabel(TroopRole.HorseArcher, 2);
-        [DataSourceProperty] public string HorseArcherRoleFormation4Label => GetRoleFormationLabel(TroopRole.HorseArcher, 3);
-        [DataSourceProperty] public string HorseArcherRoleFormation5Label => GetRoleFormationLabel(TroopRole.HorseArcher, 4);
-        [DataSourceProperty] public string HorseArcherRoleFormation6Label => GetRoleFormationLabel(TroopRole.HorseArcher, 5);
-        [DataSourceProperty] public string HorseArcherRoleFormation7Label => GetRoleFormationLabel(TroopRole.HorseArcher, 6);
-        [DataSourceProperty] public string HorseArcherRoleFormation8Label => GetRoleFormationLabel(TroopRole.HorseArcher, 7);
-        [DataSourceProperty] public string SpearInfantryRoleFormation1Label => GetRoleFormationLabel(TroopRole.SpearInfantry, 0);
-        [DataSourceProperty] public string SpearInfantryRoleFormation2Label => GetRoleFormationLabel(TroopRole.SpearInfantry, 1);
-        [DataSourceProperty] public string SpearInfantryRoleFormation3Label => GetRoleFormationLabel(TroopRole.SpearInfantry, 2);
-        [DataSourceProperty] public string SpearInfantryRoleFormation4Label => GetRoleFormationLabel(TroopRole.SpearInfantry, 3);
-        [DataSourceProperty] public string SpearInfantryRoleFormation5Label => GetRoleFormationLabel(TroopRole.SpearInfantry, 4);
-        [DataSourceProperty] public string SpearInfantryRoleFormation6Label => GetRoleFormationLabel(TroopRole.SpearInfantry, 5);
-        [DataSourceProperty] public string SpearInfantryRoleFormation7Label => GetRoleFormationLabel(TroopRole.SpearInfantry, 6);
-        [DataSourceProperty] public string SpearInfantryRoleFormation8Label => GetRoleFormationLabel(TroopRole.SpearInfantry, 7);
-        [DataSourceProperty] public string MountedSkirmisherRoleFormation1Label => GetRoleFormationLabel(TroopRole.MountedSkirmisher, 0);
-        [DataSourceProperty] public string MountedSkirmisherRoleFormation2Label => GetRoleFormationLabel(TroopRole.MountedSkirmisher, 1);
-        [DataSourceProperty] public string MountedSkirmisherRoleFormation3Label => GetRoleFormationLabel(TroopRole.MountedSkirmisher, 2);
-        [DataSourceProperty] public string MountedSkirmisherRoleFormation4Label => GetRoleFormationLabel(TroopRole.MountedSkirmisher, 3);
-        [DataSourceProperty] public string MountedSkirmisherRoleFormation5Label => GetRoleFormationLabel(TroopRole.MountedSkirmisher, 4);
-        [DataSourceProperty] public string MountedSkirmisherRoleFormation6Label => GetRoleFormationLabel(TroopRole.MountedSkirmisher, 5);
-        [DataSourceProperty] public string MountedSkirmisherRoleFormation7Label => GetRoleFormationLabel(TroopRole.MountedSkirmisher, 6);
-        [DataSourceProperty] public string MountedSkirmisherRoleFormation8Label => GetRoleFormationLabel(TroopRole.MountedSkirmisher, 7);
 
         [DataSourceProperty] public bool IsCustomEditorVisible => IsFormationBadgeVisible;
         [DataSourceProperty] public bool IsFormationEditorVisible => IsFormationBadgeVisible &&
@@ -344,7 +324,9 @@ namespace FormationManager.UI
                     return "Advanced plan draft";
                 if (hasSavedPlan)
                     return "Advanced formation plan";
-                return CanRestoreArchivedFormationPlan ? "Inactive formation plan" : "Formation split preview";
+                if (CanRestoreArchivedFormationPlan)
+                    return "Inactive formation plan";
+                return _draft.CanSave(hasSavedPlan: false) ? "Formation split preview" : "No advanced plan";
             }
         }
         private bool CanRestoreSavedFormationPlan => _draft.CanRestoreSaved(HasAdvancedFormationPlan);
@@ -451,6 +433,7 @@ namespace FormationManager.UI
         [DataSourceMethod] public void ExecuteCycleFootArcherRoleSplit() => CycleRoleSplit(TroopRole.FootArcher);
         [DataSourceMethod] public void ExecuteCycleCrossbowmanRoleSplit() => CycleRoleSplit(TroopRole.Crossbowman);
         [DataSourceMethod] public void ExecuteCycleMeleeCavalryRoleSplit() => CycleRoleSplit(TroopRole.MeleeCavalry);
+        [DataSourceMethod] public void ExecuteCycleLancerRoleSplit() => CycleRoleSplit(TroopRole.Lancer);
         [DataSourceMethod] public void ExecuteCycleHorseArcherRoleSplit() => CycleRoleSplit(TroopRole.HorseArcher);
         [DataSourceMethod] public void ExecuteCycleMountedSkirmisherRoleSplit() => CycleRoleSplit(TroopRole.MountedSkirmisher);
         [DataSourceMethod] public void ExecuteToggleLightInfantryRoleFormation1() => ToggleRoleFormation(TroopRole.LightInfantry, 0);
@@ -525,6 +508,14 @@ namespace FormationManager.UI
         [DataSourceMethod] public void ExecuteToggleMeleeCavalryRoleFormation6() => ToggleRoleFormation(TroopRole.MeleeCavalry, 5);
         [DataSourceMethod] public void ExecuteToggleMeleeCavalryRoleFormation7() => ToggleRoleFormation(TroopRole.MeleeCavalry, 6);
         [DataSourceMethod] public void ExecuteToggleMeleeCavalryRoleFormation8() => ToggleRoleFormation(TroopRole.MeleeCavalry, 7);
+        [DataSourceMethod] public void ExecuteToggleLancerRoleFormation1() => ToggleRoleFormation(TroopRole.Lancer, 0);
+        [DataSourceMethod] public void ExecuteToggleLancerRoleFormation2() => ToggleRoleFormation(TroopRole.Lancer, 1);
+        [DataSourceMethod] public void ExecuteToggleLancerRoleFormation3() => ToggleRoleFormation(TroopRole.Lancer, 2);
+        [DataSourceMethod] public void ExecuteToggleLancerRoleFormation4() => ToggleRoleFormation(TroopRole.Lancer, 3);
+        [DataSourceMethod] public void ExecuteToggleLancerRoleFormation5() => ToggleRoleFormation(TroopRole.Lancer, 4);
+        [DataSourceMethod] public void ExecuteToggleLancerRoleFormation6() => ToggleRoleFormation(TroopRole.Lancer, 5);
+        [DataSourceMethod] public void ExecuteToggleLancerRoleFormation7() => ToggleRoleFormation(TroopRole.Lancer, 6);
+        [DataSourceMethod] public void ExecuteToggleLancerRoleFormation8() => ToggleRoleFormation(TroopRole.Lancer, 7);
         [DataSourceMethod] public void ExecuteToggleHorseArcherRoleFormation1() => ToggleRoleFormation(TroopRole.HorseArcher, 0);
         [DataSourceMethod] public void ExecuteToggleHorseArcherRoleFormation2() => ToggleRoleFormation(TroopRole.HorseArcher, 1);
         [DataSourceMethod] public void ExecuteToggleHorseArcherRoleFormation3() => ToggleRoleFormation(TroopRole.HorseArcher, 2);
@@ -548,9 +539,6 @@ namespace FormationManager.UI
         private bool IsPlayerHeroRow => ViewModel?.Character is CharacterObject character &&
                                         character.HeroObject != null && ReferenceEquals(character.HeroObject, Hero.MainHero);
 
-        private string GetRoleFormationLabel(TroopRole role, int formationIndex)
-            => IsRoleFormationMarked(role, formationIndex) ? "✓" : string.Empty;
-
         private bool IsRoleFormationMarked(TroopRole role, int formationIndex)
         {
             int[] assignments = GetDisplayedRoleAssignments(role);
@@ -566,8 +554,6 @@ namespace FormationManager.UI
         private void CycleRoleSplit(TroopRole role)
         {
             SetRoleSplitEnabledDraft(role, !GetDisplayedRoleSplitEnabled(role));
-
-            RefreshRolePlanBindings();
         }
 
         private void ToggleRoleFormation(TroopRole role, int formationIndex)
@@ -580,7 +566,6 @@ namespace FormationManager.UI
                 assignments.Add(formationIndex);
 
             SetRolePlanDraft(role, assignments);
-            RefreshRolePlanBindings();
         }
 
         private int[] GetDisplayedRoleAssignments(TroopRole role)
@@ -600,75 +585,75 @@ namespace FormationManager.UI
                 .Distinct()
                 .OrderBy(index => index)
                 .ToArray();
-            _hasRolePlanDraftChanges = true;
             PersistRoleDraft(role);
         }
 
         private void SetRoleSplitEnabledDraft(TroopRole role, bool enabled)
         {
             _roleSplitEnabledDraft[role] = enabled;
-            _hasRolePlanDraftChanges = true;
             PersistRoleDraft(role);
         }
 
         private void SaveRolePlan()
         {
-            if (!_hasRolePlanDraftChanges)
-                return;
+            if (ProfileManager.CampaignState is not { } state || !CanSaveRolePlan) return;
 
-            foreach (TroopRole role in TroopRoleCatalog.All)
-            {
-                bool hasAssignments = _rolePlanDraft.TryGetValue(role, out int[]? assignments);
-                bool hasSplitEnabled = _roleSplitEnabledDraft.TryGetValue(role, out bool splitEnabled);
-                if (!hasAssignments && !hasSplitEnabled)
-                    continue;
-
-                bool savedSplitEnabled = hasSplitEnabled ? splitEnabled : FormationAssignmentStore.GetRoleSplitEnabled(role);
-                if (!savedSplitEnabled)
-                {
-                    FormationAssignmentStore.ClearRoleAssignment(role);
-                    continue;
-                }
-
-                FormationAssignmentStore.SetRoleSplitEnabled(role, true);
-                FormationAssignmentStore.SetRoleAssignments(role, hasAssignments ? assignments! : FormationAssignmentStore.GetRoleAssignments(role));
-            }
-
-            ProfileManager.ClearRoleDrafts();
+            state.ApplyPendingRoles(state.Working);
+            state.PendingRoles.Clear();
+            RestorePendingRoles();
             FormationAssignmentStore.Save();
-            _rolePlanDraft.Clear();
-            _roleSplitEnabledDraft.Clear();
-            _hasRolePlanDraftChanges = false;
             RefreshRolePlanBindings();
         }
 
         private void ClearRolePlan()
         {
-            _rolePlanDraft.Clear();
-            _roleSplitEnabledDraft.Clear();
-            _hasRolePlanDraftChanges = false;
-            FormationAssignmentStore.ClearRoleAssignments();
-            ProfileManager.ClearRoleDrafts();
-            FormationAssignmentStore.Save();
-            RefreshRolePlanBindings();
+            if (ProfileManager.CampaignState is not { } state) return;
+
+            state.PendingRoles.Clear();
+            foreach (string key in state.Working.RoleAssignments.Keys)
+                state.PendingRoles[key] = null;
+
+            RestorePendingRoles();
+            FinishRoleEdit();
         }
 
         private void RestoreRolePlan()
         {
-            _rolePlanDraft.Clear();
-            _roleSplitEnabledDraft.Clear();
-            _hasRolePlanDraftChanges = false;
-            ProfileManager.ClearRoleDrafts();
-            if (FormationAssignmentStore.RestoreRoleAssignments())
-                FormationAssignmentStore.Save();
+            if (ProfileManager.CampaignState is not { } state || !CanRestoreRolePlan) return;
+
+            state.PendingRoles.Clear();
+            if (state.Working.RoleAssignments.Count == 0)
+            {
+                foreach (var pair in state.Working.ArchivedRoleAssignments)
+                    state.PendingRoles[pair.Key] = pair.Value;
+
+                RestorePendingRoles();
+                FinishRoleEdit();
+                return;
+            }
+
+            RestorePendingRoles();
+            FormationAssignmentStore.Save();
+            RefreshRolePlanBindings();
+        }
+
+        private void FinishRoleEdit()
+        {
+            if (Settings.Instance?.AutosaveAdvancedFormationPlans == true && CanSaveRolePlan)
+            {
+                SaveRolePlan();
+                return;
+            }
+
+            FormationAssignmentStore.Save();
             RefreshRolePlanBindings();
         }
 
         private void RefreshRolePlanBindings()
         {
             OnPropertyChanged(nameof(IsRolePlanBadgeVisible));
-            OnPropertyChanged(nameof(HasUnsavedRolePlanChanges));
-            OnPropertyChanged(nameof(HasRolePlan));
+            OnPropertyChanged(nameof(CanSaveRolePlan));
+            OnPropertyChanged(nameof(CanClearRolePlan));
             OnPropertyChanged(nameof(CanRestoreRolePlan));
             foreach (TroopRole role in TroopRoleCatalog.All)
             {
@@ -676,10 +661,7 @@ namespace FormationManager.UI
                 OnPropertyChanged($"{roleName}RoleSplitLabel");
                 OnPropertyChanged($"Is{roleName}RoleGridVisible");
                 for (int formation = 1; formation <= 8; formation++)
-                {
-                    OnPropertyChanged($"{roleName}RoleFormation{formation}Label");
                     OnPropertyChanged($"Is{roleName}RoleFormation{formation}Selected");
-                }
             }
         }
 
@@ -918,7 +900,7 @@ namespace FormationManager.UI
                 hasArchivedPlan = FormationAssignmentStore.CanRestoreDeploymentPlan(character.StringId);
             }
             int[] baseline = character != null && plan == null && !hasArchivedPlan
-                ? FormationAssignmentResolver.GetEffectiveFormationIndices(character, Settings.Instance)
+                ? FormationAssignmentResolver.GetActivePlanFormationIndices(character, Settings.Instance)
                 : Array.Empty<int>();
             _draft.Initialize(plan, baseline, hasArchivedPlan);
             if (character != null && ProfileManager.CampaignState != null &&
@@ -950,7 +932,7 @@ namespace FormationManager.UI
             {
                 _autosaveHintShown = true;
                 InformationManager.DisplayMessage(new InformationMessage(
-                    "[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Autosave Advanced Formation Plans' to apply each edit immediately."));
+                    "[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Autosave Formation Plans' to apply each edit immediately."));
             }
         }
 
@@ -1081,15 +1063,22 @@ namespace FormationManager.UI
             if (IsPlayerHeroRow)
             {
                 OnPropertyChanged(nameof(IsRolePlanEditorVisible));
+                OnPropertyChanged(nameof(IsHeroProfileToolbarVisible));
                 RefreshRolePlanBindings();
             }
             NotifyEditorSelectionChanged();
         }
 
-        public override void OnRefresh() => Refresh();
+        public override void OnRefresh()
+        {
+            Refresh();
+            RefreshHeroProfileToolbar();
+        }
 
         public override void OnFinalize()
         {
+            _profileDialog?.ExecuteCancel();
+            ProfileManager.Changed -= RefreshHeroProfileToolbar;
             ProfileManager.Replaced -= OnProfileReplaced;
             if (ViewModel != null)
             {
