@@ -93,8 +93,8 @@ namespace FormationManager.UI
             if (_oob != null && !MissionGuards.HasFullPlayerCommand(Mission.Current)) return;
             _afterSave = null;
             _selectedId = null; _selectedName = "Blank";
-            Show("Formation profiles", _oob == null ? "Choose a profile for this campaign. You can review unsaved changes before replacing them." : "Choose a profile for this battle and its reinforcements. Your campaign profile and drafts will not change.", "Review", Preview);
-            AddProfileRow(null, "Blank", "No custom assignment or reassignment rules");
+            Show("Formation profiles", _oob == null ? "Choose saved troop assignments and splits for this campaign. Manage formation settings in Mod Options." : "Choose troop assignments and splits for this battle and its reinforcements. The battle uses your current formation settings.", "Review", Preview);
+            AddProfileRow(null, "Blank", "No saved assignments or splits");
             foreach (var profile in ProfileManager.Repository!.Database.Profiles.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
                 AddProfileRow(profile.Id, profile.Name, "Revision " + profile.Revision);
             Rows[0].IsSelected = true;
@@ -117,7 +117,7 @@ namespace FormationManager.UI
             var configuration = ProfileManager.GetProfile(_selectedId);
             var report = ProfileLoadReport.Create(configuration, Roster(configuration), id => MBObjectManager.Instance.GetObject<CharacterObject>(id) != null,
                 id => MBObjectManager.Instance.GetObject<CharacterObject>(id)?.Name.ToString());
-            var rows = new List<string> { ProfileText.Summary(configuration) };
+            var rows = new List<string> { ProfileText.Summary(configuration, includeRules: false) };
             if (_selectedName.StartsWith("Imported ", StringComparison.Ordinal)) rows.Add(ProfileText.ImportedDescription);
             foreach (ProfileReportCategory category in Enum.GetValues(typeof(ProfileReportCategory)))
             {
@@ -127,11 +127,11 @@ namespace FormationManager.UI
                 rows.AddRange(entries.Select(e => e.Text));
             }
             int defaults = report.Entries.Count(e => e.Category == ProfileReportCategory.DefaultPlacement);
-            var savedRules = ProfileDiff.Describe(new ProfileConfiguration(), configuration);
-            if (savedRules.Count > 0) { rows.Add("Saved rules"); rows.AddRange(savedRules); }
+            var savedRules = ProfileDiff.Describe(new ProfileConfiguration(), configuration, includeRules: false);
+            if (savedRules.Count > 0) { rows.Add("Saved assignments and splits"); rows.AddRange(savedRules); }
             string message = !report.CanApply ? "This profile cannot be loaded. Review the problems below." : defaults > 0
-                ? defaults + (defaults == 1 ? " troop type will" : " troop types will") + " use default placement. These troops have no matching custom assignment in this profile."
-                : "Review this profile's saved plans and settings.";
+                ? defaults + (defaults == 1 ? " troop type will" : " troop types will") + " use default placement with these assignments and your current formation rules."
+                : "Review this profile's saved assignments and splits.";
             Show("Load “" + _selectedName + "”", message,
                 _oob == null ? "Load profile" : "Apply to battle", report.CanApply ? RequestLoad : (Action?)null, rows, "Back", OpenLibrary);
         }
@@ -147,9 +147,9 @@ namespace FormationManager.UI
             }
             var state = ProfileManager.CampaignState!;
             if (!state.HasLocalEdits) { Apply(); return; }
-            var changes = ProfileDiff.Describe(state.LoadedSnapshot, state.Candidate());
+            var changes = ProfileDiff.Describe(state.LoadedSnapshot, state.Candidate(), includeRules: false);
             string message = state.ProfileId == null
-                ? "Your current formation settings have not been saved as a named profile. Save them before loading another profile, or discard them."
+                ? "Save your troop assignments and splits before loading another profile, or discard the changes."
                 : "Changes since loading “" + state.LoadedName + "” are shown below, including unapplied editor drafts.";
             Show("Replace unsaved configuration?", message, "Save and load", () => OpenSave(false, Apply), changes, "Discard and load", Apply);
         }
@@ -173,8 +173,8 @@ namespace FormationManager.UI
                 return;
             }
             Name = string.Empty;
-            Show("Save formation profile", "Choose a profile name. Editor drafts will be included and applied to your campaign settings.", "Save", SaveName,
-                ProfileDiff.Describe(state.LoadedSnapshot, state.Candidate()));
+            Show("Save formation profile", "Choose a profile name. Editor drafts will be included and applied to your party.", "Save", SaveName,
+                ProfileDiff.Describe(state.LoadedSnapshot, state.Candidate(), includeRules: false));
             ShowName = true;
             Notify();
         }
@@ -190,7 +190,7 @@ namespace FormationManager.UI
 
         private void ConfirmOverwrite(string id, string name)
         {
-            if (ProfileManager.Repository!.Database.Profiles[id].Configuration.Fingerprint() == ProfileManager.CampaignState!.Candidate().Fingerprint())
+            if (ProfileManager.Repository!.Database.Profiles[id].Configuration.Fingerprint(includeRules: false) == ProfileManager.CampaignState!.Candidate().Fingerprint(includeRules: false))
             {
                 ProfileManager.SaveNamed(name, id);
                 var continuation = _afterSave; _afterSave = null;
@@ -210,7 +210,7 @@ namespace FormationManager.UI
                         try { MCM.Abstractions.BaseSettingsProvider.Instance?.SaveSettings(Settings.Instance); }
                         catch (Exception ex) { ProfileManager.ReportError("Your profile was saved, but the save-warning preference could not be saved.", ex); }
                     }
-                }, ProfileDiff.Describe(ProfileManager.Repository!.Database.Profiles[id].Configuration, ProfileManager.CampaignState!.Candidate()),
+                }, ProfileDiff.Describe(ProfileManager.Repository!.Database.Profiles[id].Configuration, ProfileManager.CampaignState!.Candidate(), includeRules: false),
                 "Save as", () => OpenSave(true, _afterSave));
             ShowSaveWarningToggle = true;
             Notify();

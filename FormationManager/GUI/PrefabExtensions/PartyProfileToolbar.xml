@@ -1,12 +1,19 @@
 <Prefab>
-  <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" DoNotAcceptEvents="true">
+  <Widget Id="FormationProfileToolbar" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="36"
+          VerticalAlignment="Top" MarginTop="104" MarginLeft="25" MarginRight="28" Sprite="BlankWhiteSquare_9"
+          Color="#211A13F0" DoNotAcceptEvents="true" IsEnabled="@AreFormationProfilesAvailable">
     <Children>
-      <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="545" SuggestedHeight="36" HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="97" MarginRight="25" StackLayout.LayoutMethod="HorizontalLeftToRight" IsEnabled="@AreFormationProfilesAvailable">
+      <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="10" MarginRight="304" ClipContents="true">
         <Children>
-          <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="235" ClipContents="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="@FormationProfileCaption" Brush="Party.Text.Tuple" Brush.FontSize="16" /><HintWidget DataSource="{FormationProfileHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" /></Children></Widget>
-          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" MarginLeft="6" Command.Click="ExecuteFormationProfiles" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Profiles" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
-          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="90" MarginLeft="6" Command.Click="ExecuteSaveFormationProfile" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
-          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" MarginLeft="6" Command.Click="ExecuteSaveFormationProfileAs" Brush="ButtonBrush2" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save as" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" /></Children></ButtonWidget>
+          <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="@FormationProfileCaption" Brush="Party.Text.Tuple" Brush.FontSize="16" Brush.TextVerticalAlignment="Center" DoNotAcceptEvents="true" />
+          <HintWidget DataSource="{FormationProfileHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+        </Children>
+      </Widget>
+      <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="28" HorizontalAlignment="Right" VerticalAlignment="Center" MarginRight="6" StackLayout.LayoutMethod="HorizontalLeftToRight">
+        <Children>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" Command.Click="ExecuteFormationProfiles" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Profiles" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" DoNotAcceptEvents="true" /></Children></ButtonWidget>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="76" MarginLeft="6" Command.Click="ExecuteSaveFormationProfile" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" DoNotAcceptEvents="true" /></Children></ButtonWidget>
+          <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="94" MarginLeft="6" Command.Click="ExecuteSaveFormationProfileAs" Brush="Party.UpgradeSlot.Button" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Text="Save as" Brush="Party.Text.Tuple" Brush.FontSize="14" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" DoNotAcceptEvents="true" /></Children></ButtonWidget>
         </Children>
       </ListPanel>
     </Children>

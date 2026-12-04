@@ -1,6 +1,7 @@
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 using FormationManager.Data;
+using TroopClassifier;
 
 namespace FormationManager.Patches
 {
@@ -92,6 +93,13 @@ namespace FormationManager.Patches
         {
             var nativeClass = character.DefaultFormationClass;
 
+            // Keep riders with their formation while the player's Dismount order is active.
+            if (agent.Formation is { IsAIControlled: false } formation &&
+                formation.RidingOrder.OrderEnum == RidingOrder.RidingOrderEnum.Dismount &&
+                (IsMeleeCavalry(nativeClass) || nativeClass == FormationClass.HorseArcher ||
+                 agent.HasMount || agent.SpawnEquipment?.Horse.Item != null))
+                return -1;
+
             if (settings.BacklineReassignmentEnabled && IsRangedClass(nativeClass) && IsOutOfAmmo(agent))
             {
                 return FormationAssignmentResolver.ToFormationIndex(agent.HasMount
@@ -105,6 +113,15 @@ namespace FormationManager.Patches
             if (reason == "periodic scan")
                 return -1;
 
+            if (settings.UseTroopRoleDefaultsForMountChanges && agent.SpawnEquipment != null)
+            {
+                var role = TroopRoleClassifier.Classify(agent);
+                int roleFormation = FormationAssignmentResolver.ToFormationIndex(TroopRoleCatalog.GetConfiguredFormation(role, settings));
+                return agent.HasMount
+                    ? FormationAssignmentResolver.ResolveFormationIndex(agent, character, settings, roleFormation)
+                    : roleFormation;
+            }
+
             if (!agent.HasMount)
             {
                 if (IsMeleeCavalry(nativeClass))
@@ -112,6 +129,14 @@ namespace FormationManager.Patches
 
                 if (nativeClass == FormationClass.HorseArcher)
                     return FormationAssignmentResolver.ToFormationIndex(settings.ArcherFormation);
+            }
+            else if (nativeClass == FormationClass.HorseArcher || IsMeleeCavalry(nativeClass))
+            {
+                int remountFormation = nativeClass == FormationClass.HorseArcher
+                    ? settings.HorseArcherRemountFormation
+                    : settings.CavalryFormation;
+                return FormationAssignmentResolver.ResolveFormationIndex(agent, character, settings,
+                    FormationAssignmentResolver.ToFormationIndex(remountFormation));
             }
 
             return FormationAssignmentResolver.ResolveFormationIndex(agent, character, settings);

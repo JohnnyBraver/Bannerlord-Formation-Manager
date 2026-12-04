@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using MCM.Abstractions;
 using MCM.Abstractions.Attributes;
 using MCM.Abstractions.Attributes.v2;
 using MCM.Abstractions.Base.Global;
@@ -22,9 +24,11 @@ namespace FormationManager
         private int _profileHorseArcherRoleFormation = 4;
         private int _profileMountedSkirmisherFormation = 3;
         private bool _profileAutoReassignmentEnabled = true;
+        private bool _profileUseTroopRoleDefaultsForMountChanges;
         private int _profileInfantryFormation = 1;
         private int _profileArcherFormation = 2;
         private int _profileCavalryFormation = 3;
+        private int _profileHorseArcherRemountFormation = 4;
         private int _profileBacklineFormation = 8;
         private int _profileMountedBacklineFormation = 8;
         private bool _profileBacklineReassignmentEnabled = true;
@@ -37,6 +41,38 @@ namespace FormationManager
         public override string DisplayName => "Stop Shuffling, You Fools - Formation Manager";
         public override string FolderName => "FormationManager";
         public override string FormatType => "json";
+
+        public override IEnumerable<ISettingsPreset> GetBuiltInPresets()
+        {
+            foreach (var preset in base.GetBuiltInPresets()) yield return preset;
+            if (ProfileManager.Repository == null) yield break;
+
+            foreach (var profile in ProfileManager.Repository.Database.Profiles.Values)
+            {
+                var rules = profile.Configuration.Rules;
+                if (rules.Values.Count == 0) continue;
+                yield return new MemorySettingsPreset(Id, "legacy-rules-" + profile.Id, "Formation rules from " + profile.Name,
+                    () => CreateLegacyRulesPreset(rules));
+            }
+        }
+
+        private Settings CreateLegacyRulesPreset(FormationRuleSettings rules)
+        {
+            var preset = new Settings
+            {
+                ModEnabled = ModEnabled,
+                AutosaveAdvancedFormationPlans = AutosaveAdvancedFormationPlans,
+                LockManagedOobSliders = LockManagedOobSliders,
+                ShowProfileSaveWarnings = ShowProfileSaveWarnings
+            };
+            foreach (string key in FormationRuleSettings.Defaults.Keys)
+            {
+                var property = typeof(Settings).GetProperty(key)!;
+                object value = property.PropertyType == typeof(bool) ? rules.Get<bool>(key) : rules.Get<int>(key);
+                property.SetValue(preset, value);
+            }
+            return preset;
+        }
 
         [SettingPropertyBool(
             "Enable Formation Manager",
@@ -215,7 +251,7 @@ namespace FormationManager
             1, 8,
             "0",
             RequireRestart = false,
-            HintText = "Default slot for mounted troops whose primary ranged weapon is thrown.",
+            HintText = "Default slot for riders who skirmish with javelins or other throwing weapons.",
             Order = 11)]
         [SettingPropertyGroup("Troop Role Defaults", GroupOrder = 1)]
         public int MountedSkirmisherFormation
@@ -227,7 +263,7 @@ namespace FormationManager
         [SettingPropertyBool(
             "Enable Mid-Battle Reassignment",
             RequireRestart = false,
-            HintText = "When enabled, troops can be moved between configured formations during battle as their mounted or ammo state changes.",
+            HintText = "Automatically move troops between configured formations as their mount or ammo state changes. Troops ordered to dismount stay in their formation while that order is active.",
             Order = 0)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
         public bool AutoReassignmentEnabled
@@ -236,13 +272,25 @@ namespace FormationManager
             set => ProfileManager.SetSetting(this, nameof(AutoReassignmentEnabled), value, ref _profileAutoReassignmentEnabled);
         }
 
+        [SettingPropertyBool(
+            "Use Troop Role Defaults for Mount Changes",
+            RequireRestart = false,
+            HintText = "Use the troop's equipment and current mount state to pick a role default when it mounts or dismounts. Saved assignments still take priority on remount. The backline settings still apply when a troop runs out of ammo.",
+            Order = 1)]
+        [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
+        public bool UseTroopRoleDefaultsForMountChanges
+        {
+            get => ProfileManager.TryGetSetting<bool>(this, nameof(UseTroopRoleDefaultsForMountChanges), out var current) ? current : _profileUseTroopRoleDefaultsForMountChanges;
+            set => ProfileManager.SetSetting(this, nameof(UseTroopRoleDefaultsForMountChanges), value, ref _profileUseTroopRoleDefaultsForMountChanges);
+        }
+
         [SettingPropertyInteger(
             "Infantry Formation",
             1, 8,
             "0",
             RequireRestart = false,
             HintText = "Formation slot (1-8) for infantry and dismounted melee cavalry.",
-            Order = 1)]
+            Order = 2)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
         public int InfantryFormation
         {
@@ -256,7 +304,7 @@ namespace FormationManager
             "0",
             RequireRestart = false,
             HintText = "Formation slot (1-8) for active ranged troops and dismounted horse archers.",
-            Order = 2)]
+            Order = 3)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
         public int ArcherFormation
         {
@@ -269,8 +317,8 @@ namespace FormationManager
             1, 8,
             "0",
             RequireRestart = false,
-            HintText = "Formation slot (1-8) for active mounted troops.",
-            Order = 3)]
+            HintText = "Default slot for remounting cavalry when role defaults for mount changes are off. Also used at deployment when deployment role defaults are off.",
+            Order = 4)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
         public int CavalryFormation
         {
@@ -279,12 +327,26 @@ namespace FormationManager
         }
 
         [SettingPropertyInteger(
+            "Horse Archer Formation",
+            1, 8,
+            "0",
+            RequireRestart = false,
+            HintText = "Default slot for horse archers that remount with ammo when role defaults for mount changes are off.",
+            Order = 5)]
+        [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
+        public int HorseArcherRemountFormation
+        {
+            get => ProfileManager.TryGetSetting<int>(this, nameof(HorseArcherRemountFormation), out var current) ? current : _profileHorseArcherRemountFormation;
+            set => ProfileManager.SetSetting(this, nameof(HorseArcherRemountFormation), value, ref _profileHorseArcherRemountFormation);
+        }
+
+        [SettingPropertyInteger(
             "Backline Formation",
             1, 8,
             "0",
             RequireRestart = false,
             HintText = "Formation slot (1-8) for foot ranged troops that are out of ammo. Used only when backline reassignment is enabled.",
-            Order = 4)]
+            Order = 6)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
         public int BacklineFormation
         {
@@ -298,7 +360,7 @@ namespace FormationManager
             "0",
             RequireRestart = false,
             HintText = "Formation slot (1-8) for mounted ranged troops that are out of ammo. Used only when backline reassignment is enabled.",
-            Order = 5)]
+            Order = 7)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
         public int MountedBacklineFormation
         {
@@ -310,7 +372,7 @@ namespace FormationManager
             "Enable Out-of-Ammo Backline Reassignment",
             RequireRestart = false,
             HintText = "Move ranged troops with no ammunition to the selected backline formations. Requires Mid-Battle Reassignment and full army command. This setting belongs to the current profile.",
-            Order = 6)]
+            Order = 8)]
         [SettingPropertyGroup("Mid-Battle Reassignment", GroupOrder = 3)]
         public bool BacklineReassignmentEnabled
         {
@@ -333,7 +395,7 @@ namespace FormationManager
         [SettingPropertyBool(
             "Enable Advanced Formation Plans",
             RequireRestart = false,
-            HintText = "Show and apply advanced Target/Weight plans. Turning this off completely hides the advanced panel and archives every active plan. Turning it back on exposes the editor, but archived plans remain inactive until restored individually.",
+            HintText = "Show the Target/Weight editor and use saved advanced plans. Turn this off to use simple assignments and role rules. Turning it back on applies the saved advanced plans again.",
             Order = 1)]
         [SettingPropertyGroup("Multi-Formation Splits", GroupOrder = 2)]
         public bool ShowAdvancedFormationEditor
@@ -348,7 +410,7 @@ namespace FormationManager
         [SettingPropertyBool(
             "Autosave Advanced Formation Plans",
             RequireRestart = false,
-            HintText = "Apply advanced formation edits immediately. When off, drafts are kept for this campaign but do not affect deployment until saved in the editor or included in a complete-profile save. This preference applies across campaigns.",
+            HintText = "Apply advanced plan edits immediately, including clearing a plan or restoring an inactive plan. With autosave off, use Save to apply your draft. This preference applies across campaigns.",
             Order = 2)]
         [SettingPropertyGroup("Multi-Formation Splits", GroupOrder = 2)]
         public bool AutosaveAdvancedFormationPlans { get; set; } = false;

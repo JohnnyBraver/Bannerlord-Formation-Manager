@@ -117,7 +117,7 @@ namespace FormationManager.Data
             if (name.Length == 0 || name.Length > 100) throw new ArgumentException("Choose a profile name between 1 and 100 characters.");
             string id = overwriteId ?? Guid.NewGuid().ToString("N");
             if (overwriteId != null && Database.Profiles.TryGetValue(id, out var unchanged) &&
-                unchanged.Configuration.Fingerprint() == Database.Campaigns[campaignKey].Candidate().Fingerprint())
+                unchanged.Configuration.Fingerprint(includeRules: false) == Database.Campaigns[campaignKey].Candidate().Fingerprint(includeRules: false))
             {
                 var state = Database.Campaigns[campaignKey];
                 if (state.ProfileId != id || state.LoadedRevision != unchanged.Revision || state.HasLocalEdits || state.PendingPlans.Count > 0 || state.PendingRoles.Count > 0)
@@ -129,11 +129,14 @@ namespace FormationManager.Data
                 if (db.Profiles.Values.Any(p => p.Id != id && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
                     throw new ArgumentException("A profile with that name already exists. Select it explicitly to overwrite it.");
                 var state = db.Campaigns[campaignKey];
+                var configuration = state.Candidate();
+                // Preserve rules from old profiles as MCM presets.
+                configuration.Rules = db.Profiles.TryGetValue(id, out var previous) ? previous.Configuration.Rules : new FormationRuleSettings();
                 var profile = new ProfileSnapshot
                 {
                     Id = id, Name = name,
-                    Revision = db.Profiles.TryGetValue(id, out var previous) ? checked(previous.Revision + 1) : 1,
-                    Configuration = state.Candidate()
+                    Revision = previous != null ? checked(previous.Revision + 1) : 1,
+                    Configuration = configuration
                 };
                 db.Profiles[id] = profile;
                 SetLoaded(state, profile);
@@ -175,11 +178,13 @@ namespace FormationManager.Data
 
         private static void SetLoaded(CampaignProfileState state, ProfileSnapshot? profile)
         {
+            var campaignRules = state.Working.Rules;
             state.ProfileId = profile?.Id;
             state.LoadedName = profile?.Name ?? "Blank";
             state.LoadedRevision = profile?.Revision ?? 0;
             state.LoadedSnapshot = profile?.Configuration.Clone() ?? new ProfileConfiguration();
             state.Working = state.LoadedSnapshot.Clone();
+            state.Working.Rules = campaignRules;
             state.PendingPlans.Clear();
             state.PendingRoles.Clear();
         }

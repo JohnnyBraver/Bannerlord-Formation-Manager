@@ -9,16 +9,16 @@
             <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="44" MarginTop="166" MarginLeft="30" MarginRight="30" IsVisible="@ShowName" Sprite="BlankWhiteSquare_9" Color="#17130EFF"><Children><EditableTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="12" MarginRight="12" MarginTop="4" MarginBottom="4" RealText="@Name" MaxLength="100" Brush="Review.NameInput.Text" Brush.FontSize="22" /></Children></Widget>
             <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="@ReviewHeight" IsVisible="@HasRows" MarginTop="220" MarginLeft="30" MarginRight="30">
               <Children>
-                <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginRight="20" ClipRect="ClipRect" InnerPanel="ClipRect\RowsList" VerticalScrollbar="..\Scrollbar\Scrollbar" AutoHideScrollBars="true">
+                <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginRight="24" ClipRect="ClipRect" InnerPanel="ClipRect\RowsList" VerticalScrollbar="..\Scrollbar\Scrollbar" MouseScrollAxis="Vertical" OnlyAcceptScrollEventIfCanScroll="true" AutoHideScrollBars="true">
                   <Children>
                     <Widget Id="ClipRect" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipContents="true">
                       <Children>
-                        <ListPanel Id="RowsList" DataSource="{Rows}" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalTopToBottom">
+                        <ListPanel Id="RowsList" DataSource="{Rows}" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="VerticalTopToBottom">
                           <ItemTemplate>
                             <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="62" MarginBottom="4">
                               <Children>
                                 <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsSelectable" IsSelected="@IsSelected" Command.Click="ExecuteSelect" Brush="Popup.SelectionElement.Tuple" DoNotPassEventsToChildren="true"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="12" MarginRight="12" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="16" /></Children></ButtonWidget>
-                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsInformational" MarginLeft="12" MarginRight="12" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="16" />
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@IsInformational" MarginLeft="12" MarginRight="12" Text="@Text" Brush="Party.Text.Tuple" Brush.FontSize="16" DoNotAcceptEvents="true" />
                               </Children>
                             </Widget>
                           </ItemTemplate>

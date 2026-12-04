@@ -26,6 +26,7 @@
     <Compile Include="..\..\FormationManager\Data\ProfileRepository.cs" Link="Data\ProfileRepository.cs" />
     <Compile Include="..\..\FormationManager\Data\ProfileLoadReport.cs" Link="Data\ProfileLoadReport.cs" />
     <Compile Include="..\..\FormationManager\Data\BattleProfileContext.cs" Link="Data\BattleProfileContext.cs" />
+    <Compile Include="..\..\FormationManager\UI\AdvancedFormationPlanDraft.cs" Link="UI\AdvancedFormationPlanDraft.cs" />
     <Reference Include="Newtonsoft.Json"><HintPath>E:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord\bin\Win64_Shipping_Client\Newtonsoft.Json.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

@@ -18,6 +18,21 @@ namespace FormationManager.UI
         public bool IsDirty { get; private set; }
         public bool IsClearRequested { get; private set; }
 
+        public bool CanSave(bool hasSavedPlan)
+            => IsInitialized && (IsClearRequested ? hasSavedPlan : HasActiveFormations && (IsDirty || !hasSavedPlan));
+
+        public bool CanRestoreSaved(bool hasSavedPlan) => hasSavedPlan && IsDirty;
+
+        public bool CanRestoreArchive(TroopDeploymentPlan plan)
+        {
+            for (int index = 0; index < _targets.Length; index++)
+            {
+                if (_targets[index] != GetPlanTarget(plan, index) || _weights[index] != GetPlanWeight(plan, index))
+                    return true;
+            }
+            return false;
+        }
+
         public int GetTarget(int formationIndex) => _targets[formationIndex];
         public int GetWeight(int formationIndex) => _weights[formationIndex];
         public bool IsActive(int formationIndex) => _targets[formationIndex] > 0 || _weights[formationIndex] > 0;
@@ -61,6 +76,7 @@ namespace FormationManager.UI
         public void Clear()
         {
             ClearValues();
+            IsInitialized = true;
             IsClearRequested = true;
             IsDirty = true;
         }
@@ -133,22 +149,28 @@ namespace FormationManager.UI
 
         private void LoadValues(TroopDeploymentPlan plan)
         {
-            if (plan.Mode == TroopDeploymentPlanMode.Custom)
+            for (int index = 0; index < _targets.Length; index++)
             {
-                foreach (var pair in plan.FormationTargets.Where(pair => IsValidFormationIndex(pair.Key)))
-                    _targets[pair.Key] = pair.Value;
-                foreach (var pair in plan.FormationWeights.Where(pair => IsValidFormationIndex(pair.Key)))
-                    _weights[pair.Key] = pair.Value;
-            }
-            else
-            {
-                foreach (int index in plan.FormationIndices.Where(IsValidFormationIndex))
-                    _weights[index] = 1;
+                _targets[index] = GetPlanTarget(plan, index);
+                _weights[index] = GetPlanWeight(plan, index);
             }
         }
 
+        private static int GetPlanTarget(TroopDeploymentPlan plan, int index)
+            => plan.Mode == TroopDeploymentPlanMode.Custom && plan.FormationTargets.TryGetValue(index, out int target) ? target : 0;
+
+        private static int GetPlanWeight(TroopDeploymentPlan plan, int index)
+        {
+            if (plan.Mode != TroopDeploymentPlanMode.Custom)
+                return plan.FormationIndices.Contains(index) ? 1 : 0;
+
+            return plan.FormationWeights.TryGetValue(index, out int weight) ? weight : 0;
+        }
+
         private void UpdateClearRequested()
-            => IsClearRequested = !_targets.Any(value => value > 0) && !_weights.Any(value => value > 0);
+            => IsClearRequested = !HasActiveFormations;
+
+        private bool HasActiveFormations => _targets.Any(value => value > 0) || _weights.Any(value => value > 0);
 
         private void ClearValues()
         {

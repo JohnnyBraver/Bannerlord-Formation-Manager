@@ -6,7 +6,7 @@ Formation Manager 0.6 introduces named global profiles and requires Troop Classi
 
 The toolbar above the player's roster shows the working profile, an asterisk for local changes, and **Profiles**, **Save**, and **Save as** controls. Existing troop and role editors edit this campaign's configuration. Pending row-editor drafts survive closing the screen and restarting the game; saving a complete profile includes them.
 
-A new campaign starts **Blank**. Blank has no custom assignment or mid-battle reassignment rules. Editing it creates an unnamed campaign configuration, which must receive a name when saved to the library.
+A new campaign starts **Blank** with no saved troop assignments or splits. Editing those creates an unnamed campaign profile, which must receive a name when saved to the library.
 
 Loading another profile reviews uncovered troop types and unavailable/invalid rules. Troops handled by an explicit plan or an applicable custom weapon/role rule do not produce missing-assignment warnings. Troops that are merely absent from the party are not a conflict.
 
@@ -14,7 +14,7 @@ Replacing a modified configuration shows changes relative to the profile snapsho
 
 Overwriting a named profile updates the global library. Clean campaigns using it automatically adopt the newest revision on their next activation or deployment; campaigns with local edits retain those edits and show **Updated profile available**. The overwrite confirmation has a **Don't show again** option matched by **Show save warnings** in MCM. This preference never disables the unsaved-configuration replacement review.
 
-Formation-related MCM settings belong to the current profile. Interface preferences, advanced-editor autosave, managed-slider locks, the master enable switch, and overwrite-warning preferences remain global.
+Party profiles contain troop assignments and splits, role splits, and saved inactive plans. Edit campaign-wide formation rules under **Mod Options**. Use MCM presets to switch between sets of rules. Older Party profiles with embedded rules offer a **Formation rules from …** preset in MCM. Interface preferences, advanced-editor autosave, managed-slider locks, the master enable switch, and overwrite-warning preferences are global.
 
 Profile dialogs use a separate input-focus layer and suppress the Party screen's shortcut polling while open. Escape closes the dialog without closing the Party screen. Informational rows are not selectable. The toolbar has its own space below the composition statistics, and long names have a full-name tooltip.
 
@@ -22,7 +22,7 @@ Load previews separate blocking errors from inactive rules, unavailable troop de
 
 ## Deployment and reinforcements
 
-The OOB **Profiles** control applies a profile to the current battle and its reinforcements only. It does not change the campaign profile or its pending edits. **Undo** restores the actual previous deployment, including troop membership and formation orders where the native API supports restoration.
+The OOB **Profiles** control applies assignments and splits to the current battle and its reinforcements only. The battle uses the current campaign's formation rules. **Undo** restores the actual previous deployment, including troop membership and formation orders where the native API supports restoration.
 
 When Bannerlord gives the player native full general/OOB command, the mod can manage regular troops across the commanded army, regardless of clan. When the player is an army follower or sergeant, deployment, reinforcement routing, and mid-battle reassignment remain native. The mod never grants ownership or changes the player's command role. The previous allied-class opt-in settings are retired.
 

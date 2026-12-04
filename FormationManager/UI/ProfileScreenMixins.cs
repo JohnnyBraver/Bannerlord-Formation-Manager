@@ -98,11 +98,11 @@ namespace FormationManager.UI
         }
     }
 
-    [PrefabExtension("PartyScreen", "descendant::BrushWidget[@Id='MainPartyPanel']/Children")]
+    [PrefabExtension("PartyScreen", "descendant::BrushWidget[@Id='MainPartyPanel']/Children/PartySortController")]
     public sealed class PartyProfileToolbarPatch : PrefabExtensionInsertPatch
     {
-        public override InsertType Type => InsertType.Child;
-        public override int Index => int.MaxValue;
+        // Keep the native sort dropdown above the profile controls when it opens.
+        public override InsertType Type => InsertType.Prepend;
         [PrefabExtensionFileName(true)] public string Content => "PartyProfileToolbar";
     }
 

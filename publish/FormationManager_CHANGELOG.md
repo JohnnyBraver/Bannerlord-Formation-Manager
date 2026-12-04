@@ -1,5 +1,25 @@
 # Changelog - Formation Manager
 
+## [v0.6.0] (Unreleased)
+
+### Added
+
+- Save named formation profiles from the Party screen with troop assignments, simple and advanced splits, and role splits. The profile review shows pending edits and warns before overwriting a shared profile.
+- Apply a profile in Order of Battle for the current battle and its reinforcements. Undo restores the previous deployment. Manual deployment changes also guide where matching reinforcements arrive.
+- Configure a separate horse archer formation for remounting. **Use Troop Role Defaults for Mount Changes** lets mounting and dismounting use equipment-based role defaults.
+
+### Changed
+
+- Formation settings are managed through MCM. Party and battle profiles use the current campaign's settings. Older profiles with embedded settings offer a **Formation rules from …** preset in MCM.
+- Formation management requires Bannerlord's full general command. It covers regular troops in the commanded army, including allied reinforcements. Army followers and sergeants use native formation handling. The allied troop opt-ins have been retired.
+- The advanced editor keeps **Save**, **Clear**, and **Restore** in fixed positions. Save can apply a preview directly. With autosave off, Clear stages the removal and Restore can recover the active plan before it is cleared. Turning off advanced plans suspends their use until the setting is re-enabled.
+- Requires Troop Classifier v0.3.0. Profile coverage checks all possible equipment roles when spawned-equipment classification is enabled.
+
+### Fixed
+
+- Riders stay in their formation while a player-issued Dismount order is active. Losing a mount in combat still allows reassignment when that order is inactive.
+- The Party profile toolbar has a dedicated row below the native controls. The profile review scrollbar scrolls through the full list, and modal shortcuts stay within the dialog.
+
 ## [v0.5.3] - 2026-10-16
 
 ### Added

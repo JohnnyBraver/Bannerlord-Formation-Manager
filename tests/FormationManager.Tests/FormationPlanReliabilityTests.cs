@@ -1,4 +1,5 @@
 using FormationManager.Data;
+using FormationManager.UI;
 
 namespace FormationManager.Tests;
 
@@ -16,6 +17,92 @@ public sealed class FormationPlanReliabilityTests
         string expected)
     {
         Assert.Equal(Enum.Parse<FormationAssignmentSource>(expected), FormationAssignmentPrecedence.Select(hasAdvancedPlan, hasPerTroopAssignment, hasRoleAssignment));
+    }
+
+    [Fact]
+    public void Untouched_formation_preview_can_be_saved_as_a_new_plan()
+    {
+        var draft = new AdvancedFormationPlanDraft();
+        draft.Initialize(null, new[] { 0, 4 }, hasArchivedPlan: false);
+
+        Assert.False(draft.IsDirty);
+        Assert.True(draft.CanSave(hasSavedPlan: false));
+        Assert.Equal(1, draft.GetTarget(0));
+        Assert.Equal(1, draft.GetTarget(4));
+        Assert.False(draft.CanSave(hasSavedPlan: true));
+    }
+
+    [Fact]
+    public void Clearing_a_preview_keeps_it_empty_when_the_editor_initializes()
+    {
+        var draft = new AdvancedFormationPlanDraft();
+        draft.Initialize(null, new[] { 0, 4 }, hasArchivedPlan: false);
+
+        draft.Clear();
+        draft.Initialize(null, new[] { 0, 4 }, hasArchivedPlan: false);
+
+        Assert.True(draft.IsClearRequested);
+        Assert.False(draft.IsActive(0));
+        Assert.False(draft.IsActive(4));
+        Assert.False(draft.CanSave(hasSavedPlan: false));
+    }
+
+    [Fact]
+    public void An_archived_plan_can_be_saved_after_restoring_it_to_the_editor()
+    {
+        var draft = new AdvancedFormationPlanDraft();
+        var archive = TroopDeploymentPlan.CreateEven(new[] { 1, 3 });
+        draft.Initialize(null, new[] { 0 }, hasArchivedPlan: true);
+        Assert.False(draft.CanSave(hasSavedPlan: false));
+        Assert.True(draft.CanRestoreArchive(archive));
+
+        draft.Load(archive);
+        Assert.True(draft.CanSave(hasSavedPlan: false));
+        Assert.False(draft.CanRestoreArchive(archive));
+        Assert.True(draft.IsActive(1));
+        Assert.True(draft.IsActive(3));
+
+        draft.SetWeight(1, 3);
+        Assert.True(draft.CanRestoreArchive(archive));
+    }
+
+    [Fact]
+    public void A_pending_clear_can_be_saved_or_reverted_when_a_plan_is_active()
+    {
+        var savedPlan = TroopDeploymentPlan.CreateEven(new[] { 1, 3 });
+        var draft = new AdvancedFormationPlanDraft();
+        draft.Initialize(savedPlan, Array.Empty<int>(), hasArchivedPlan: false);
+        draft.Clear();
+
+        Assert.True(draft.IsClearRequested);
+        Assert.True(draft.CanRestoreSaved(hasSavedPlan: true));
+        Assert.True(draft.CanSave(hasSavedPlan: true));
+        Assert.False(draft.CanSave(hasSavedPlan: false));
+
+        draft.Reset();
+        draft.Initialize(savedPlan, Array.Empty<int>(), hasArchivedPlan: false);
+        Assert.False(draft.IsDirty);
+        Assert.False(draft.CanSave(hasSavedPlan: true));
+        Assert.False(draft.CanRestoreSaved(hasSavedPlan: true));
+        Assert.True(draft.IsActive(1));
+        Assert.True(draft.IsActive(3));
+    }
+
+    [Fact]
+    public void An_edit_to_a_saved_plan_can_be_saved_or_restored()
+    {
+        var savedPlan = TroopDeploymentPlan.CreateCustom();
+        savedPlan.FormationTargets[2] = 8;
+        savedPlan.FormationWeights[2] = 2;
+        var draft = new AdvancedFormationPlanDraft();
+        draft.Initialize(savedPlan, Array.Empty<int>(), hasArchivedPlan: false);
+        Assert.False(draft.CanRestoreArchive(savedPlan));
+
+        draft.SetTarget(2, 4, 10);
+
+        Assert.True(draft.CanSave(hasSavedPlan: true));
+        Assert.True(draft.CanRestoreSaved(hasSavedPlan: true));
+        Assert.True(draft.CanRestoreArchive(savedPlan));
     }
 
     [Fact]

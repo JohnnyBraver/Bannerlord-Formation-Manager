@@ -20,6 +20,7 @@ namespace FormationManager.Data
             ["FootArcherFormation"] = 2, ["CrossbowmanFormation"] = 2,
             ["MeleeCavalryRoleFormation"] = 3, ["HorseArcherRoleFormation"] = 4,
             ["MountedSkirmisherFormation"] = 3, ["AutoReassignmentEnabled"] = 0,
+            ["UseTroopRoleDefaultsForMountChanges"] = 0, ["HorseArcherRemountFormation"] = 4,
             ["InfantryFormation"] = 1, ["ArcherFormation"] = 2, ["CavalryFormation"] = 3,
             ["BacklineFormation"] = 8, ["MountedBacklineFormation"] = 8,
             ["BacklineReassignmentEnabled"] = 0, ["PrioritizeWeightsInSmallStacks"] = 0,
@@ -41,6 +42,8 @@ namespace FormationManager.Data
         }
 
         public bool IsCustom(string name) => Values.TryGetValue(name, out int value) && value != Defaults[name];
+
+        public FormationRuleSettings Clone() => new() { Values = new Dictionary<string, int>(Values) };
     }
 
     public class RoleAssignment
@@ -65,6 +68,15 @@ namespace FormationManager.Data
 
         public ProfileConfiguration Clone() => JsonConvert.DeserializeObject<ProfileConfiguration>(JsonConvert.SerializeObject(this))!;
 
+        internal void ClearDeploymentPlan(string troopId)
+        {
+            if (DeploymentPlans.TryGetValue(troopId, out var plan))
+            {
+                ArchivedDeploymentPlans[troopId] = plan;
+                DeploymentPlans.Remove(troopId);
+            }
+        }
+
         [JsonIgnore]
         public bool HasPlacementRules => Assignments.Count > 0 || SecondaryAssignments.Count > 0 ||
             (Rules.Get<bool>("ShowAdvancedFormationEditor") && DeploymentPlans.Count > 0) ||
@@ -74,7 +86,7 @@ namespace FormationManager.Data
             Rules.IsCustom("InfantryFormation") || Rules.IsCustom("ArcherFormation") || Rules.IsCustom("CavalryFormation") ||
             Rules.IsCustom("HorseArcherRoleFormation");
 
-        public string Fingerprint()
+        public string Fingerprint(bool includeRules = true)
         {
             // Restore history is preserved on disk but is not an active formation edit.
             var plans = DeploymentPlans.ToDictionary(pair => pair.Key, pair =>
@@ -94,8 +106,12 @@ namespace FormationManager.Data
                 Slots = RoleSlots(pair.Value),
                 SplitEnabled = pair.Value.SplitEnabled || pair.Value.SplitSize > 0 || RoleSlots(pair.Value).Length > 0
             });
-            var ruleValues = FormationRuleSettings.Defaults.Keys.ToDictionary(key => key, key => Rules.Get<int>(key));
-            foreach (var pair in Rules.Values) ruleValues[pair.Key] = pair.Value;
+            var ruleValues = new Dictionary<string, int>();
+            if (includeRules)
+            {
+                foreach (string key in FormationRuleSettings.Defaults.Keys) ruleValues[key] = Rules.Get<int>(key);
+                foreach (var pair in Rules.Values) ruleValues[pair.Key] = pair.Value;
+            }
             var token = JObject.FromObject(new
             {
                 Assignments, SecondaryAssignments, DeploymentPlans = plans, RoleAssignments = roles,
@@ -144,8 +160,14 @@ namespace FormationManager.Data
             var result = Working.Clone();
             foreach (var pair in PendingPlans)
             {
-                if (pair.Value == null) result.DeploymentPlans.Remove(pair.Key);
-                else result.DeploymentPlans[pair.Key] = FormationPlanNormalizer.Clone(pair.Value);
+                if (pair.Value == null)
+                    result.ClearDeploymentPlan(pair.Key);
+                else
+                {
+                    result.DeploymentPlans[pair.Key] = FormationPlanNormalizer.Clone(pair.Value);
+                    result.ArchivedDeploymentPlans.Remove(pair.Key);
+                    result.PausedDeploymentPlans.Remove(pair.Key);
+                }
             }
             foreach (var pair in PendingRoles)
             {
@@ -155,7 +177,7 @@ namespace FormationManager.Data
             return result;
         }
 
-        [JsonIgnore] public bool HasLocalEdits => Candidate().Fingerprint() != LoadedSnapshot.Fingerprint();
+        [JsonIgnore] public bool HasLocalEdits => Candidate().Fingerprint(includeRules: false) != LoadedSnapshot.Fingerprint(includeRules: false);
     }
 
     public sealed class ProfileDatabase
@@ -169,7 +191,7 @@ namespace FormationManager.Data
 
     public static class ProfileDiff
     {
-        public static IReadOnlyList<string> Describe(ProfileConfiguration before, ProfileConfiguration after)
+        public static IReadOnlyList<string> Describe(ProfileConfiguration before, ProfileConfiguration after, bool includeRules = true)
         {
             var rows = new List<string>();
             var troopIds = before.Assignments.Keys.Concat(before.SecondaryAssignments.Keys).Concat(before.DeploymentPlans.Keys)
@@ -185,7 +207,7 @@ namespace FormationManager.Data
                 string oldRule = RoleDescription(before, role), newRule = RoleDescription(after, role);
                 if (oldRule != newRule) rows.Add($"Role {ProfileText.Label(role)}: {oldRule} → {newRule}");
             }
-            foreach (string key in FormationRuleSettings.Defaults.Keys)
+            foreach (string key in includeRules ? FormationRuleSettings.Defaults.Keys : Array.Empty<string>())
             {
                 int oldValue = before.Rules.Get<int>(key), newValue = after.Rules.Get<int>(key);
                 if (oldValue != newValue) rows.Add($"{ProfileText.Label(key)}: {ProfileText.Value(key, oldValue)} → {ProfileText.Value(key, newValue)}");
@@ -223,8 +245,9 @@ namespace FormationManager.Data
             .Replace("Use Party Manager Role Defaults", "Troop role defaults").Replace("Show Advanced Formation Editor", "Advanced formation plans")
             .Replace("Auto Reassignment Enabled", "Automatic reassignment").Replace("Backline Reassignment Enabled", "Out-of-ammunition routing");
         public static string Value(string key, int value) => key.EndsWith("Formation", StringComparison.Ordinal) ? Formation(value - 1) : value == 0 ? "Off" : value == 1 ? "On" : "Invalid value";
-        public static string Summary(ProfileConfiguration config) =>
-            $"{config.Assignments.Keys.Concat(config.SecondaryAssignments.Keys).Concat(config.DeploymentPlans.Keys).Distinct().Count()} troop plans · {config.RoleAssignments.Count} role rules · {config.Rules.Values.Count(p => !FormationRuleSettings.Defaults.ContainsKey(p.Key) || config.Rules.IsCustom(p.Key))} changed settings";
+        public static string Summary(ProfileConfiguration config, bool includeRules = true) =>
+            $"{config.Assignments.Keys.Concat(config.SecondaryAssignments.Keys).Concat(config.DeploymentPlans.Keys).Distinct().Count()} troop plans · {config.RoleAssignments.Count} role rules" +
+            (includeRules ? $" · {config.Rules.Values.Count(p => !FormationRuleSettings.Defaults.ContainsKey(p.Key) || config.Rules.IsCustom(p.Key))} changed settings" : string.Empty);
         public const string ImportedDescription = "Imported from older per-character settings. The original campaign is unknown.";
     }
 }

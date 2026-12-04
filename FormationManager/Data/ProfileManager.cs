@@ -83,9 +83,9 @@ namespace FormationManager.Data
 
         public static bool TryGetSetting<T>(Settings owner, string name, out T value)
         {
-            if (ReferenceEquals(owner, _liveSettings) && (Battle != null || HasCampaign))
+            if (ReferenceEquals(owner, _liveSettings) && CampaignState is { } state)
             {
-                value = ActiveConfiguration.Rules.Get<T>(name);
+                value = state.Working.Rules.Get<T>(name);
                 return true;
             }
             value = default!;
@@ -95,10 +95,11 @@ namespace FormationManager.Data
         public static void SetSetting<T>(Settings owner, string name, T value, ref T fallback)
         {
             // MCM constructs settings copies for defaults and serialization. Those must not edit the campaign.
-            if (!ReferenceEquals(owner, _liveSettings) || (Battle == null && !HasCampaign)) { fallback = value; return; }
-            if (Equals(ActiveConfiguration.Rules.Get<T>(name), value)) return;
-            ActiveConfiguration.Rules.Set(name, value);
-            if (name == "ShowAdvancedFormationEditor") FormationAssignmentStore.SetAdvancedPlansEnabled(Convert.ToBoolean(value));
+            if (!ReferenceEquals(owner, _liveSettings) || CampaignState is not { } state) { fallback = value; return; }
+            if (Equals(state.Working.Rules.Get<T>(name), value)) return;
+            state.Working.Rules.Set(name, value);
+            Battle?.Configuration.Rules.Set(name, value);
+            _pendingFlush = true;
             PersistWorking();
         }
 
@@ -155,7 +156,11 @@ namespace FormationManager.Data
         }
 
         public static ProfileConfiguration GetProfile(string? id)
-            => id == null ? new ProfileConfiguration() : _repository!.Database.Profiles[id].Configuration.Clone();
+        {
+            var configuration = id == null ? new ProfileConfiguration() : _repository!.Database.Profiles[id].Configuration.Clone();
+            if (CampaignState is { } state) configuration.Rules = state.Working.Rules.Clone();
+            return configuration;
+        }
 
         public static void StagePlan(string troopId, TroopDeploymentPlan? plan)
         {
@@ -185,6 +190,7 @@ namespace FormationManager.Data
 
         public static void SetBattle(Mission mission, BattleProfileContext context)
         {
+            if (CampaignState is { } state) context.Configuration.Rules = state.Working.Rules.Clone();
             _battleMission = mission;
             _battle = context;
             Changed?.Invoke();

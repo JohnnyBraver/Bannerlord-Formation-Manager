@@ -28,7 +28,7 @@ try {
     $dialogType = $modAssembly.GetType('FormationManager.UI.ProfileDialogVM', $true)
     $rowType = $modAssembly.GetType('FormationManager.UI.ProfileDialogRowVM', $true)
     $checks = @(
-        @{ Native='Modules\SandBox\GUI\Prefabs\Party\PartyScreen.xml'; XPath="descendant::BrushWidget[@Id='MainPartyPanel']/Children"; Extension='PartyProfileToolbar.xml'; Type='FormationManager.UI.PartyProfileMixin' },
+        @{ Native='Modules\SandBox\GUI\Prefabs\Party\PartyScreen.xml'; XPath="descendant::BrushWidget[@Id='MainPartyPanel']/Children/PartySortController"; Extension='PartyProfileToolbar.xml'; Type='FormationManager.UI.PartyProfileMixin'; Before=$true },
         @{ Native='Modules\Native\GUI\Prefabs\OrderOfBattle\OrderOfBattle.xml'; XPath='descendant::OrderOfBattleScreenWidget/Children'; Extension='OobProfileToolbar.xml'; Type='FormationManager.UI.OobProfileMixin' }
     )
     $boundMembers = 0
@@ -59,13 +59,45 @@ try {
         Assert-Bindings $extension ($modAssembly.GetType($check.Type, $true))
         if ($extension.SelectNodes('//FormationProfile.Dialog').Count -ne 0) { throw 'Modal must be loaded on its own focus layer, not embedded in a screen.' }
         foreach ($node in $extension.DocumentElement.ChildNodes) {
-            if ($node -is [System.Xml.XmlElement]) { [void]$targets[0].AppendChild($native.ImportNode($node,$true)) }
+            if ($node -isnot [System.Xml.XmlElement]) { continue }
+            $toolbar = $native.ImportNode($node, $true)
+            if ($check.Before) {
+                $sort = $targets[0]
+                $toolbarPatch = [Activator]::CreateInstance($modAssembly.GetType('FormationManager.UI.PartyProfileToolbarPatch', $true))
+                if ($toolbarPatch.Type.ToString() -ne 'Prepend') { throw 'The native sort dropdown must draw above the profile toolbar.' }
+                [void]$sort.ParentNode.InsertBefore($toolbar, $sort)
+                $composition = $sort.ParentNode.SelectSingleNode('PartyComposition')
+                [xml]$compositionLayout = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\SandBox\GUI\Prefabs\Party\PartyComposition.xml') -Raw
+                [xml]$sortLayout = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\SandBox\GUI\Prefabs\Party\PartySortController.xml') -Raw
+                $compositionBottom = [int]$composition.MarginTop + [int]$compositionLayout.SelectSingleNode('//Constant[@Name="Icon.Height"]').Value
+                $sortBottom = [int]$sort.MarginTop + [int]$sortLayout.SelectSingleNode('//Widget[@Id="DropdownButtonContainer"]').SuggestedHeight
+                $toolbarTop = [int]$toolbar.MarginTop
+                $toolbarBottom = $toolbarTop + [int]$toolbar.SuggestedHeight
+                if ($toolbarTop -le [Math]::Max($compositionBottom, $sortBottom)) { throw 'The profile toolbar overlaps the native Party header.' }
+                foreach ($patchName in @('ProfileRosterOffsetPatch', 'ProfileScrollbarOffsetPatch')) {
+                    $offsetPatch = [Activator]::CreateInstance($modAssembly.GetType("FormationManager.UI.$patchName", $true))
+                    $margin = $offsetPatch.Attributes | Where-Object Name -eq 'MarginTop'
+                    if ($null -eq $margin -or [int]$margin.Value -le $toolbarBottom) { throw 'The player roster and scrollbar must start below the profile toolbar.' }
+                }
+            } else {
+                [void]$targets[0].AppendChild($toolbar)
+            }
         }
     }
     [xml]$dialogXml = Get-Content -LiteralPath (Join-Path $repositoryRoot 'FormationManager\GUI\Prefabs\FormationProfile.Dialog.xml') -Raw
     Assert-Bindings $dialogXml $dialogType
+    [xml]$advancedEditor = Get-Content -LiteralPath (Join-Path $repositoryRoot 'FormationManager\GUI\PrefabExtensions\PartyTroopTupleCustomSplitEditor.xml') -Raw
+    Assert-Bindings $advancedEditor ($modAssembly.GetType('FormationManager.UI.PartyCharacterVMMixin', $true))
+    $advancedActions = $advancedEditor.SelectNodes('/Prefab/Widget/Children/ListPanel/Children/ListPanel/Children/ButtonWidget[contains(@Command.Click, "AdvancedFormationPlan")]')
+    if ($advancedActions.Count -ne 3 -or @($advancedActions | Where-Object { $_.HasAttribute('IsVisible') -or -not $_.HasAttribute('IsEnabled') }).Count -ne 0) {
+        throw 'Save, Clear and Restore must stay visible and use enabled bindings.'
+    }
     if ($dialogXml.SelectNodes('//ScrollablePanel').Count -ne 1) { throw 'The shared dialog must have one scrollable review list.' }
-    if ($dialogXml.SelectSingleNode('//ScrollablePanel').VerticalScrollbar -ne '..\Scrollbar\Scrollbar') { throw 'Scroll panel must target the actual ScrollbarWidget inside the standard prefab.' }
+    $reviewPanel = $dialogXml.SelectSingleNode('//ScrollablePanel')
+    if ($reviewPanel.VerticalScrollbar -ne '..\Scrollbar\Scrollbar' -or -not $reviewPanel.ParentNode.SelectSingleNode('Standard.VerticalScrollbar[@Id="Scrollbar"]')) { throw 'The review panel must reference the scrollbar prefab beside it and reach its inner ScrollbarWidget.' }
+    [xml]$scrollbarPrefab = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\Native\GUI\Prefabs\Standard\Standard.VerticalScrollbar.xml') -Raw
+    if (-not $scrollbarPrefab.SelectSingleNode('/Prefab/Window/Widget/Children/ScrollbarWidget[@Id="Scrollbar"]')) { throw 'The installed standard scrollbar prefab has no matching ScrollbarWidget.' }
+    if ($reviewPanel.ClipRect -ne 'ClipRect' -or $reviewPanel.InnerPanel -ne 'ClipRect\RowsList' -or -not $reviewPanel.SelectSingleNode('Children/Widget[@Id="ClipRect" and @ClipContents="true"]/Children/ListPanel[@Id="RowsList" and @HeightSizePolicy="CoverChildren"]')) { throw 'The clipped review list must expand to the full height of its rows.' }
     if ($dialogXml.SelectNodes('//ButtonWidget[@IsVisible="@IsSelectable"]').Count -ne 1 -or $dialogXml.SelectNodes('//TextWidget[@IsVisible="@IsInformational"]').Count -ne 1) { throw 'Library selections and informational rows need distinct presentation.' }
     if (-not $modAssembly.GetType('FormationManager.UI.ProfileModalLayer')) { throw 'Missing modal input layer.' }
     $nativePartyAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $gameRoot 'Modules\SandBox\bin\Win64_Shipping_Client\SandBox.GauntletUI.dll'))
@@ -108,6 +140,13 @@ try {
         $target = $repository.SaveProfile('target','Target',$null)
         $managerType.GetField('_repository',$flags).SetValue($null,$repository.psobject.BaseObject)
         $managerType.GetProperty('CampaignKey',$flags).GetSetMethod($true).Invoke($null,[object[]]@('ui'))
+        $repository.Database.Profiles[$target].Configuration.Rules.Values['ArcherFormation'] = 7
+        $repository.Database.Campaigns['ui'].Working.Rules.Values['ArcherFormation'] = 5
+        $battleConfiguration = $managerType.GetMethod('GetProfile',$flags).Invoke($null,[object[]]@($target))
+        if ($battleConfiguration.Rules.Values['ArcherFormation'] -ne 5) { throw 'Battle profile must use campaign formation rules.' }
+        $settings = [Activator]::CreateInstance($modAssembly.GetType('FormationManager.Settings',$true))
+        $legacyPreset = @($settings.GetBuiltInPresets() | Where-Object Id -eq "legacy-rules-$target")
+        if ($legacyPreset.Count -ne 1 -or $legacyPreset[0].LoadPreset().ArcherFormation -ne 7) { throw 'Legacy formation rules must be available through MCM presets.' }
         $dialog = $dialogType.GetConstructors()[0].Invoke([object[]]@($null))
         $repository.Database.Campaigns['ui'].Working.Assignments['fixture'] = 4
         $dialogType.GetField('_selectedId',$flags).SetValue($dialog,$target.psobject.BaseObject)

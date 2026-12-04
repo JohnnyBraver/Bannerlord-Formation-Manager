@@ -303,26 +303,25 @@ namespace FormationManager.Data
         }
 
         public static void ClearDeploymentPlan(string troopId)
-        {
-            if (_deploymentPlans.TryGetValue(troopId, out var plan))
-            {
-                _archivedDeploymentPlans[troopId] = plan;
-                _deploymentPlans.Remove(troopId);
-            }
-        }
+            => ProfileManager.ActiveConfiguration.ClearDeploymentPlan(troopId);
 
         public static bool CanRestoreDeploymentPlan(string troopId)
-            => TryGetArchivedDeploymentPlan(troopId, out var plan) && plan.IsValid();
+            => TryGetRestorableDeploymentPlan(troopId, out _);
+
+        internal static bool TryGetRestorableDeploymentPlan(string troopId, out TroopDeploymentPlan plan)
+        {
+            if (!TryGetArchivedDeploymentPlan(troopId, out plan))
+                return false;
+
+            FormationPlanNormalizer.Normalize(plan);
+            return plan.IsValid();
+        }
 
         /// <summary>Returns a detached copy for the editor to stage before saving.</summary>
         public static bool TryGetArchivedDeploymentPlanCopy(string troopId, out TroopDeploymentPlan? planCopy)
         {
             planCopy = null;
-            if (!TryGetArchivedDeploymentPlan(troopId, out var plan))
-                return false;
-
-            FormationPlanNormalizer.Normalize(plan);
-            if (!plan.IsValid())
+            if (!TryGetRestorableDeploymentPlan(troopId, out var plan))
                 return false;
 
             planCopy = FormationPlanNormalizer.Clone(plan);
@@ -354,25 +353,6 @@ namespace FormationManager.Data
                 return true;
 
             return _pausedDeploymentPlans.TryGetValue(troopId, out plan!);
-        }
-
-        /// <summary>
-        /// Moves active advanced plans into a separate persisted pause archive when
-        /// the feature is disabled. Enabling the feature only makes the editor
-        /// available again; each paused plan must be restored explicitly.
-        /// This is intentionally separate from the per-troop Clear/Restore archive.
-        /// </summary>
-        public static void SetAdvancedPlansEnabled(bool enabled)
-        {
-            if (!enabled)
-            {
-                foreach (var pair in _deploymentPlans.ToList())
-                {
-                    _pausedDeploymentPlans[pair.Key] = pair.Value;
-                    _deploymentPlans.Remove(pair.Key);
-                }
-            }
-
         }
 
         public static bool HasAnyAssignments => _assignments.Count > 0 || _secondaryAssignments.Count > 0 || _deploymentPlans.Count > 0;

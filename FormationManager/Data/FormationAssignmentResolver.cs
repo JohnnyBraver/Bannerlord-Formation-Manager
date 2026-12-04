@@ -67,7 +67,7 @@ namespace FormationManager.Data
         public static int[] GetFormationIndices(BasicCharacterObject character, Settings? settings)
             => GetEffectiveFormationIndices(character, settings);
 
-        public static int ResolveFormationIndex(Agent? agent, BasicCharacterObject character, Settings? settings)
+        public static int ResolveFormationIndex(Agent? agent, BasicCharacterObject character, Settings? settings, int? unassignedFormationIndex = null)
         {
             if (agent != null && ProfileManager.Battle != null && TroopControlScope.ShouldManage(agent, settings!))
             {
@@ -98,7 +98,7 @@ namespace FormationManager.Data
 
             int[] formationIndices = GetActivePlanFormationIndices(character, settings);
             if (formationIndices.Length == 0)
-                return GetDefaultFormationIndex(agent, character, settings);
+                return unassignedFormationIndex ?? GetDefaultFormationIndex(agent, character, settings);
 
             if (formationIndices.Length == 1 || agent == null)
                 return formationIndices[0];

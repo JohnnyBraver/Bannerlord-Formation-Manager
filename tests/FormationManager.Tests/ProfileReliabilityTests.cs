@@ -58,6 +58,49 @@ public sealed class ProfileReliabilityTests : IDisposable
     }
 
     [Fact]
+    public void Saving_a_profile_with_a_pending_clear_archives_only_the_advanced_plan()
+    {
+        var repository = Repository();
+        var state = repository.Activate("a");
+        const string troopId = "legionnaire";
+        state.Working.Assignments[troopId] = 0;
+        state.Working.SecondaryAssignments[troopId] = 2;
+        state.Working.DeploymentPlans[troopId] = TroopDeploymentPlan.CreateEven(new[] { 1, 3 });
+        state.PendingPlans[troopId] = null;
+        repository.Flush();
+
+        repository = Repository();
+        var reloaded = repository.Activate("a");
+        Assert.True(reloaded.PendingPlans.ContainsKey(troopId));
+        Assert.Equal(new[] { 1, 3 }, reloaded.Working.DeploymentPlans[troopId].FormationIndices);
+        Assert.Empty(reloaded.Working.ArchivedDeploymentPlans);
+
+        string profileId = repository.SaveProfile("a", "Cleared plan", null);
+        var saved = Repository().Database.Profiles[profileId].Configuration;
+        Assert.False(saved.DeploymentPlans.ContainsKey(troopId));
+        Assert.Equal(new[] { 1, 3 }, saved.ArchivedDeploymentPlans[troopId].FormationIndices);
+        Assert.Equal(0, saved.Assignments[troopId]);
+        Assert.Equal(2, saved.SecondaryAssignments[troopId]);
+    }
+
+    [Fact]
+    public void A_cleared_preview_survives_restarting_as_an_empty_draft()
+    {
+        const string troopId = "legionnaire";
+        var repository = Repository();
+        var state = repository.Activate("a");
+        state.Working.Assignments[troopId] = 2;
+        state.PendingPlans[troopId] = null;
+        repository.Flush();
+
+        var reloaded = Repository().Activate("a");
+        Assert.True(reloaded.PendingPlans.TryGetValue(troopId, out var draft));
+        Assert.Null(draft);
+        Assert.Equal(2, reloaded.Candidate().Assignments[troopId]);
+        Assert.Empty(reloaded.Candidate().DeploymentPlans);
+    }
+
+    [Fact]
     public void Reverted_changes_are_clean_and_archive_history_is_not_a_profile_edit()
     {
         var state = new CampaignProfileState();
@@ -90,14 +133,16 @@ public sealed class ProfileReliabilityTests : IDisposable
     }
 
     [Fact]
-    public void Loading_blank_clears_rules_and_drafts_without_changing_shared_profiles()
+    public void Loading_blank_clears_assignments_and_drafts_but_keeps_campaign_rules()
     {
         var repository = Repository();
         Assign(repository.Activate("a"), 4);
         string id = repository.SaveProfile("a", "Original", null);
         repository.Database.Campaigns["a"].PendingPlans["other"] = null;
+        repository.Database.Campaigns["a"].Working.Rules.Set("ArcherFormation", 6);
         repository.LoadProfile("a", null);
-        Assert.True(repository.Database.Campaigns["a"].Working.IsBlank);
+        Assert.Empty(repository.Database.Campaigns["a"].Working.Assignments);
+        Assert.Equal(6, repository.Database.Campaigns["a"].Working.Rules.Get<int>("ArcherFormation"));
         Assert.Null(repository.Database.Campaigns["a"].ProfileId);
         Assert.Empty(repository.Database.Campaigns["a"].PendingPlans);
         Assert.Equal(4, repository.Database.Profiles[id].Configuration.Assignments["legionnaire"]);
@@ -210,6 +255,50 @@ public sealed class ProfileReliabilityTests : IDisposable
         Assert.True(config.HasPlacementRules);
         Assert.Equal(AssignmentRuleSource.NativeClassSetting, ProfileCoverage.Resolve(config, troop).Source);
         Assert.DoesNotContain(ProfileLoadReport.Create(config, new[] { troop }).Entries, e => e.Category == ProfileReportCategory.DefaultPlacement);
+    }
+
+    [Fact]
+    public void Mount_change_rules_persist_in_the_campaign_without_entering_the_party_profile()
+    {
+        const string useRoleDefaults = "UseTroopRoleDefaultsForMountChanges";
+        const string remountSlot = "HorseArcherRemountFormation";
+        var repository = Repository();
+        var rules = repository.Activate("a").Working.Rules;
+        Assert.False(rules.Get<bool>(useRoleDefaults));
+        Assert.Equal(4, rules.Get<int>(remountSlot));
+
+        rules.Set(useRoleDefaults, true);
+        rules.Set(remountSlot, 6);
+        string profileId = repository.SaveProfile("a", "Mount changes", null);
+
+        var reopened = Repository();
+        var saved = reopened.Database.Profiles[profileId].Configuration;
+        var campaign = reopened.Database.Campaigns["a"];
+        Assert.Empty(saved.Rules.Values);
+        Assert.True(campaign.Working.Rules.Get<bool>(useRoleDefaults));
+        Assert.Equal(6, campaign.Working.Rules.Get<int>(remountSlot));
+        Assert.False(campaign.HasLocalEdits);
+        Assert.False(saved.HasPlacementRules);
+        Assert.Empty(ProfileLoadReport.Create(saved, Array.Empty<ProfileTroopCoverage>()).Entries);
+    }
+
+    [Fact]
+    public void Legacy_profile_rules_survive_as_presets_without_being_applied_on_load_or_overwrite()
+    {
+        var repository = Repository();
+        Assign(repository.Activate("author"), 0);
+        string id = repository.SaveProfile("author", "Legacy", null);
+        repository.Commit(db => db.Profiles[id].Configuration.Rules.Set("ArcherFormation", 6));
+        repository.Activate("reader").Working.Rules.Set("ArcherFormation", 3);
+        repository.LoadProfile("reader", id);
+        Assert.Equal(3, repository.Database.Campaigns["reader"].Working.Rules.Get<int>("ArcherFormation"));
+
+        Assign(repository.Database.Campaigns["author"], 2);
+        repository.SaveProfile("author", "Legacy", id);
+        Assert.True(repository.RefreshCleanCampaign("reader"));
+        Assert.Equal(2, repository.Database.Campaigns["reader"].Working.Assignments["legionnaire"]);
+        Assert.Equal(3, repository.Database.Campaigns["reader"].Working.Rules.Get<int>("ArcherFormation"));
+        Assert.Equal(6, repository.Database.Profiles[id].Configuration.Rules.Get<int>("ArcherFormation"));
     }
 
     [Fact]

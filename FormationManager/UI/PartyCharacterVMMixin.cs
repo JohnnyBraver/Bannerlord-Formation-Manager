@@ -329,9 +329,28 @@ namespace FormationManager.UI
             (Settings.Instance?.ShowAdvancedFormationEditor ?? true) && (ViewModel?.IsSelected ?? false);
         [DataSourceProperty] public bool HasAdvancedFormationPlan => AdvancedPlansEnabled && ViewModel?.Character != null &&
             FormationAssignmentStore.TryGetDeploymentPlan(ViewModel.Character.StringId, out _);
-        [DataSourceProperty] public bool CanRestoreAdvancedFormationPlan => AdvancedPlansEnabled && ViewModel?.Character != null &&
-            FormationAssignmentStore.CanRestoreDeploymentPlan(ViewModel.Character.StringId);
-        [DataSourceProperty] public bool HasUnsavedAdvancedFormationChanges => _draft.IsDirty;
+        [DataSourceProperty] public bool CanClearAdvancedFormationPlan => IsFormationBadgeVisible && AdvancedPlansEnabled;
+        [DataSourceProperty] public bool CanRestoreAdvancedFormationPlan => IsFormationBadgeVisible && AdvancedPlansEnabled &&
+            (CanRestoreSavedFormationPlan || CanRestoreArchivedFormationPlan);
+        [DataSourceProperty] public bool CanSaveAdvancedFormationPlan => IsFormationBadgeVisible && AdvancedPlansEnabled && _draft.CanSave(HasAdvancedFormationPlan);
+        [DataSourceProperty] public string AdvancedFormationEditorTitle
+        {
+            get
+            {
+                bool hasSavedPlan = HasAdvancedFormationPlan;
+                if (_draft.IsClearRequested)
+                    return hasSavedPlan ? "Clear pending · plan active" : "Empty advanced draft";
+                if (_draft.IsDirty)
+                    return "Advanced plan draft";
+                if (hasSavedPlan)
+                    return "Advanced formation plan";
+                return CanRestoreArchivedFormationPlan ? "Inactive formation plan" : "Formation split preview";
+            }
+        }
+        private bool CanRestoreSavedFormationPlan => _draft.CanRestoreSaved(HasAdvancedFormationPlan);
+        private bool CanRestoreArchivedFormationPlan => !HasAdvancedFormationPlan && ViewModel?.Character != null &&
+            FormationAssignmentStore.TryGetRestorableDeploymentPlan(ViewModel.Character.StringId, out var archive) &&
+            _draft.CanRestoreArchive(archive);
         [DataSourceProperty] public bool IsFormationEditorSliderVisible => IsFormationEditorVisible && _selectedCustomFormationIndex >= 0;
         [DataSourceProperty] public bool IsCustomFormationSelected => _selectedCustomFormationIndex >= 0;
         [DataSourceProperty] public bool IsFormation1Selected => _selectedCustomFormationIndex == 0;
@@ -686,9 +705,7 @@ namespace FormationManager.UI
             if (character == null) return;
             if (AdvancedPlansEnabled && FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out _))
             {
-                FormationAssignmentStore.ClearDeploymentPlan(character.StringId);
-                FormationAssignmentStore.Save();
-                Refresh();
+                ShowCustomPlanHint();
                 return;
             }
 
@@ -714,9 +731,11 @@ namespace FormationManager.UI
             var character = ViewModel?.Character;
             if (character == null) return;
             if (AdvancedPlansEnabled && FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out _))
-                FormationAssignmentStore.ClearDeploymentPlan(character.StringId);
-            else
-                FormationAssignmentStore.ClearSecondaryAssignment(character.StringId);
+            {
+                ShowCustomPlanHint();
+                return;
+            }
+            FormationAssignmentStore.ClearSecondaryAssignment(character.StringId);
             FormationAssignmentStore.Save();
             Refresh();
         }
@@ -724,8 +743,8 @@ namespace FormationManager.UI
         [DataSourceMethod]
         public void ExecuteClearAdvancedFormationPlan()
         {
-            if (ViewModel?.Character == null) return;
-            EnsureDraftInitialized();
+            if (!CanClearAdvancedFormationPlan) return;
+
             _draft.Clear();
             _selectedCustomFormationIndex = -1;
             MarkDraftChanged();
@@ -736,12 +755,22 @@ namespace FormationManager.UI
         public void ExecuteRestoreAdvancedFormationPlan()
         {
             var character = ViewModel?.Character;
-            if (character == null) return;
+            if (character == null || !CanRestoreAdvancedFormationPlan) return;
+
+            _selectedCustomFormationIndex = -1;
+            if (CanRestoreSavedFormationPlan)
+            {
+                ProfileManager.ClearPlanDraft(character.StringId);
+                _draft.Reset();
+                FormationAssignmentStore.Save();
+                Refresh();
+                return;
+            }
+
             if (!FormationAssignmentStore.TryGetArchivedDeploymentPlanCopy(character.StringId, out var plan))
                 return;
 
             _draft.Load(plan!);
-            _selectedCustomFormationIndex = -1;
             MarkDraftChanged();
             RefreshEditorValues();
         }
@@ -750,23 +779,15 @@ namespace FormationManager.UI
         public void ExecuteSaveAdvancedFormationPlan()
         {
             var character = ViewModel?.Character;
-            if (character == null || !_draft.IsInitialized || !_draft.IsDirty) return;
+            if (character == null || !CanSaveAdvancedFormationPlan) return;
 
             if (_draft.IsClearRequested)
-            {
                 FormationAssignmentStore.ClearDeploymentPlan(character.StringId);
-            }
             else
-            {
-                FormationAssignmentStore.SaveCustomPlan(
-                    character.StringId,
-                    _draft.Targets,
-                    _draft.Weights);
-            }
+                FormationAssignmentStore.SaveCustomPlan(character.StringId, _draft.Targets, _draft.Weights);
             ProfileManager.ClearPlanDraft(character.StringId);
             FormationAssignmentStore.Save();
             _draft.MarkSaved();
-            OnPropertyChanged(nameof(HasUnsavedAdvancedFormationChanges));
             Refresh();
         }
 
@@ -877,16 +898,6 @@ namespace FormationManager.UI
             RefreshEditorValues();
         }
 
-        private int[] GetBaselineFormationIndices()
-        {
-            var character = ViewModel?.Character;
-            if (character == null) return Array.Empty<int>();
-            int[] simpleAssignments = FormationAssignmentStore.GetAssignments(character.StringId);
-            return simpleAssignments.Length > 0
-                ? simpleAssignments
-                : new[] { FormationAssignmentResolver.GetDefaultFormationIndex(character, Settings.Instance) };
-        }
-
         private int[] GetEditorActiveFormationIndices()
         {
             EnsureDraftInitialized();
@@ -906,14 +917,16 @@ namespace FormationManager.UI
                 FormationAssignmentStore.TryGetDeploymentPlan(character.StringId, out plan);
                 hasArchivedPlan = FormationAssignmentStore.CanRestoreDeploymentPlan(character.StringId);
             }
-            _draft.Initialize(plan, GetBaselineFormationIndices(), hasArchivedPlan);
+            int[] baseline = character != null && plan == null && !hasArchivedPlan
+                ? FormationAssignmentResolver.GetEffectiveFormationIndices(character, Settings.Instance)
+                : Array.Empty<int>();
+            _draft.Initialize(plan, baseline, hasArchivedPlan);
             if (character != null && ProfileManager.CampaignState != null &&
                 ProfileManager.CampaignState.PendingPlans.TryGetValue(character.StringId, out var pending))
             {
                 if (pending == null) _draft.Clear();
                 else _draft.Load(pending);
             }
-            OnPropertyChanged(nameof(HasUnsavedAdvancedFormationChanges));
         }
 
         private void MarkDraftChanged()
@@ -929,8 +942,6 @@ namespace FormationManager.UI
                 }
                 ProfileManager.StagePlan(ViewModel.Character.StringId, pending);
             }
-            OnPropertyChanged(nameof(HasUnsavedAdvancedFormationChanges));
-
             if (Settings.Instance?.AutosaveAdvancedFormationPlans ?? false)
             {
                 ExecuteSaveAdvancedFormationPlan();
@@ -941,12 +952,6 @@ namespace FormationManager.UI
                 InformationManager.DisplayMessage(new InformationMessage(
                     "[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Autosave Advanced Formation Plans' to apply each edit immediately."));
             }
-        }
-
-        private void ResetDraft()
-        {
-            _draft.Reset();
-            OnPropertyChanged(nameof(HasUnsavedAdvancedFormationChanges));
         }
 
         private static void ShowCustomPlanHint()
@@ -971,19 +976,15 @@ namespace FormationManager.UI
 
             string troopId = ViewModel.Character.StringId;
             bool hasDeploymentPlan = AdvancedPlansEnabled && FormationAssignmentStore.TryGetDeploymentPlan(troopId, out _);
-            // Until an advanced draft is actually changed and saved, the simple
-            // assignment remains its source of truth. Refreshing here prevents a
-            // previously opened editor from holding an obsolete copied baseline.
-            if (!hasDeploymentPlan && !_draft.IsDirty)
-                ResetDraft();
+            // Refresh clean editors from the current saved plan or assignment.
+            if (!_draft.IsDirty)
+                _draft.Reset();
 
             int primary = FormationAssignmentStore.GetAssignment(troopId);
             int secondary = FormationAssignmentStore.GetSecondaryAssignment(troopId);
             FormationLabel = hasDeploymentPlan ? "A" : primary is >= 0 and <= 7 ? Labels[primary + 1] : "—";
             SecondaryFormationLabel = secondary is >= 0 and <= 7 ? Labels[secondary + 1] : "+";
             IsSecondaryFormationBadgeVisible = IsFormationBadgeVisible && !hasDeploymentPlan && primary >= 0;
-            OnPropertyChanged(nameof(HasAdvancedFormationPlan));
-            OnPropertyChanged(nameof(CanRestoreAdvancedFormationPlan));
             RefreshEditorValues();
         }
 
@@ -991,6 +992,11 @@ namespace FormationManager.UI
         {
             var character = ViewModel?.Character;
             EnsureDraftInitialized();
+            OnPropertyChanged(nameof(HasAdvancedFormationPlan));
+            OnPropertyChanged(nameof(CanClearAdvancedFormationPlan));
+            OnPropertyChanged(nameof(CanRestoreAdvancedFormationPlan));
+            OnPropertyChanged(nameof(CanSaveAdvancedFormationPlan));
+            OnPropertyChanged(nameof(AdvancedFormationEditorTitle));
             var allocation = character == null
                 ? new System.Collections.Generic.Dictionary<int, int>()
                 : FormationAssignmentResolver.GetAllocatedCustomPlanCounts(

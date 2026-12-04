@@ -120,7 +120,7 @@ namespace FormationManager.Data
             bool rolesOff = !config.Rules.Get<bool>("UsePartyManagerRoleDefaults") && ProfileCoverage.RoleSettings.Values.Any(config.Rules.IsCustom);
             if (advancedOff && (config.DeploymentPlans.Count > 0 || config.PausedDeploymentPlans.Count > 0))
                 report.Add(ProfileReportCategory.RulesNotApplied, "Advanced plans are disabled. Saved advanced plans will not be applied.");
-            if (rolesOff) report.Add(ProfileReportCategory.RulesNotApplied, "Custom weapon and role defaults are disabled. Troop assignments and role plans still apply.");
+            if (rolesOff) report.Add(ProfileReportCategory.RulesNotApplied, "Custom weapon and role defaults are disabled for deployment. Troop assignments and role plans still apply.");
             foreach (var troop in troops.OrderBy(t => t.Name, StringComparer.CurrentCulture))
             {
                 if (advancedOff && (config.DeploymentPlans.ContainsKey(troop.TroopId) || config.PausedDeploymentPlans.ContainsKey(troop.TroopId))) continue;
