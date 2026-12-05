@@ -61,9 +61,20 @@ namespace FormationManager.Patches
                 || mode == MissionMode.Battle;
         }
 
+        internal static bool HasRegularBattleDeploymentHandler(Mission mission)
+        {
+            // HasMissionBehavior<T> also matches derived handlers, including the siege handler.
+            foreach (var behavior in mission.MissionBehaviors)
+                if (behavior.GetType() == typeof(BattleDeploymentHandler))
+                    return true;
+
+            return false;
+        }
+
         private static bool HasSupportedRegularBattleBehavior(Mission mission)
         {
-            return mission.HasMissionBehavior<BattleDeploymentHandler>();
+            return HasRegularBattleDeploymentHandler(mission) ||
+                mission.GetMissionBehavior<MissionTroopReassignmentBehavior>()?.CompletedRegularBattleDeployment == true;
         }
     }
 }

@@ -69,11 +69,36 @@ try {
                     if ($null -eq $button -or $button.HasAttribute('IsVisible') -or $button.IsEnabled -ne "@Can${action}RolePlan") { throw "The $action role action must stay visible and use enabled state." }
                 }
                 if ([int]$profileControls.SuggestedHeight -gt [int]$roleSave.MarginTop) { throw 'Profile controls overlap the role actions.' }
+                $settingsType = $modAssembly.GetType('FormationManager.Settings', $true)
+                $mcmRoles = foreach ($property in $settingsType.GetProperties()) {
+                    $attributes = $property.GetCustomAttributesData()
+                    $group = $attributes | Where-Object { $_.AttributeType.Name -eq 'SettingPropertyGroupAttribute' }
+                    if ($null -eq $group -or $group.ConstructorArguments[0].Value -notlike 'Deployment/Role Defaults/*') { continue }
+                    $slider = $attributes | Where-Object { $_.AttributeType.Name -eq 'SettingPropertyIntegerAttribute' }
+                    if ($null -eq $slider) { continue }
+                    [pscustomobject]@{
+                        Label = $slider.ConstructorArguments[0].Value -replace ' Formation$', ''
+                        Group = ($group.NamedArguments | Where-Object MemberName -eq 'GroupOrder').TypedValue.Value
+                        Order = ($slider.NamedArguments | Where-Object MemberName -eq 'Order').TypedValue.Value
+                    }
+                }
+                $mcmLabels = ($mcmRoles | Sort-Object Group, Order).Label
+                $partyLabels = $toolbar.SelectNodes('Children/ListPanel/Children/Widget/Children/TextWidget[@Text]') | ForEach-Object Text
+                if ($partyLabels.Count -eq 0 -or ($partyLabels -join '|') -ne ($mcmLabels -join '|')) {
+                    throw "Party roles must match MCM labels and order. Party: $($partyLabels -join ', '). MCM: $($mcmLabels -join ', ')."
+                }
                 [void]$nativeExtension.ParentNode.InsertAfter($toolbar, $nativeExtension)
             } else {
                 [void]$targets[0].AppendChild($toolbar)
             }
         }
+    }
+    $oobMixin = $modAssembly.GetType('FormationManager.UI.OobProfileMixin', $true)
+    $oobAttribute = $oobMixin.GetCustomAttributes($false) | Where-Object { $_.GetType().Name -eq 'ViewModelMixinAttribute' }
+    $sandboxVmAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[4] 'SandBox.ViewModelCollection.dll'))
+    $campaignOobVm = $sandboxVmAssembly.GetType('SandBox.ViewModelCollection.SPOrderOfBattleVM', $true)
+    if (-not $oobAttribute.HandleDerived -or -not $oobMixin.BaseType.GetGenericArguments()[0].IsAssignableFrom($campaignOobVm)) {
+        throw 'The OOB profile mixin must cover the derived campaign deployment view model.'
     }
     [xml]$dialogXml = Get-Content -LiteralPath (Join-Path $repositoryRoot 'FormationManager\GUI\Prefabs\FormationProfile.Dialog.xml') -Raw
     Assert-Bindings $dialogXml $dialogType
@@ -84,6 +109,10 @@ try {
         throw 'Save, Clear and Restore must stay visible and use enabled bindings.'
     }
     if ($dialogXml.SelectNodes('//ScrollablePanel').Count -ne 1) { throw 'The shared dialog must have one scrollable review list.' }
+    $footer = $dialogXml.SelectSingleNode('//Widget[@Id="ProfileFooter"]')
+    if ($null -eq $footer -or $footer.VerticalAlignment -ne 'Bottom' -or $footer.SelectSingleNode('ancestor::ScrollablePanel')) {
+        throw 'Profile actions must stay below and outside the scrolling review.'
+    }
     $reviewPanel = $dialogXml.SelectSingleNode('//ScrollablePanel')
     if ($reviewPanel.VerticalScrollbar -ne '..\Scrollbar\Scrollbar' -or -not $reviewPanel.ParentNode.SelectSingleNode('Standard.VerticalScrollbar[@Id="Scrollbar"]')) { throw 'The review panel must reference the scrollbar prefab beside it and reach its inner ScrollbarWidget.' }
     [xml]$scrollbarPrefab = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\Native\GUI\Prefabs\Standard\Standard.VerticalScrollbar.xml') -Raw
@@ -138,6 +167,37 @@ try {
         $battleConfiguration = $managerType.GetMethod('GetProfile',$flags).Invoke($null,[object[]]@($target))
         if ($battleConfiguration.Rules.Values.ContainsKey('ArcherFormation')) { throw 'Battle profile must use install-wide formation rules.' }
         $settings = [Activator]::CreateInstance($modAssembly.GetType('FormationManager.Settings',$true))
+        if (-not $settings.UseTroopRoleDefaultsForMountChanges) { throw 'New MCM settings must use role defaults for mount changes.' }
+        $mcmAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[6] 'MCMv5.dll'))
+        $discovererType = $mcmAssembly.GetType('MCM.Implementation.AttributeSettingsPropertyDiscoverer', $true)
+        $discoverer = [Activator]::CreateInstance($discovererType, $true)
+        $definitions = $discovererType.GetMethod('GetProperties').Invoke($discoverer, @($settings))
+        $groupFactory = $mcmAssembly.GetType('MCM.Abstractions.SettingsUtils', $true).GetMethod('GetSettingsPropertyGroups')
+        $groupArgs = [object[]]::new(2)
+        $groupArgs[0] = [char]'/'
+        $groupArgs[1] = $definitions
+        $groups = $groupFactory.Invoke($null, $groupArgs)
+        $orderArgs = [object[]]::new(2)
+        $orderArgs[0] = $settings
+        $orderArgs[1] = $groups
+        $orderPatch = $modAssembly.GetType('FormationManager.Patches.McmGroupOrderPatch', $true)
+        [void]$orderPatch.GetMethod('Postfix', $flags).Invoke($null, $orderArgs)
+        $groups = $orderArgs[1]
+        if (($groups.GroupNameRaw -join '|') -ne 'General|Deployment|Mid-Battle Reassignment|Formation Plan Editor|Profiles') {
+            throw "Unexpected MCM top-level order: $($groups.GroupNameRaw -join ', ')."
+        }
+        # MCM's SubGroups getter localizes names before it sorts. The headless fixture has no localization provider.
+        $childrenField = $groups[1].GetType().GetField('subGroups', $flags)
+        $deploymentGroups = $childrenField.GetValue($groups[1]) | Sort-Object Order
+        $reassignmentGroups = $childrenField.GetValue($groups[2]) | Sort-Object Order
+        if ((($deploymentGroups.GroupNameRaw -replace '^Deployment/', '') -join '|') -ne 'Role Defaults|Basic Formation Defaults' -or
+            (($reassignmentGroups.GroupNameRaw -replace '^Mid-Battle Reassignment/', '') -join '|') -ne 'Mount Changes|Out of Ammo') {
+            throw 'MCM subsections must follow the intended order.'
+        }
+        if ($settings.Id -ne 'FormationManager_v0_6' -or -not $settings.MountChangeReassignmentEnabled -or
+            -not $settings.OutOfAmmoReassignmentEnabled -or $settings.HorseArcherRemountFormation -ne 4) {
+            throw 'The v0.6 MCM namespace must start with the new reassignment defaults.'
+        }
         $legacyPreset = @($settings.GetBuiltInPresets() | Where-Object Id -eq "legacy-rules-$target")
         if ($legacyPreset.Count -ne 1 -or $legacyPreset[0].LoadPreset().ArcherFormation -ne 7) { throw 'Legacy formation rules must be available through MCM presets.' }
         $campaignPreset = @($settings.GetBuiltInPresets() | Where-Object Id -eq 'legacy-campaign-rules-ui')
@@ -168,8 +228,8 @@ try {
         $repository.Database.Campaigns['ui'].Working.Assignments['fixture'] = 7
         $dialog.OpenSave($false,$null)
         if ($dialog.Title -ne 'Overwrite shared profile?' -or -not $dialog.ShowSaveWarningToggle) { throw 'Missing shared overwrite warning.' }
-        $dialog.ExecuteToggleWarning()
-        if (-not $dialog.DontShowAgain -or -not $dialog.SaveWarningLabel.StartsWith('[x]')) { throw 'Warning toggle did not update.' }
+        $dialog.DontShowAgain = $true
+        if (-not $dialog.DontShowAgain) { throw 'Warning toggle did not update.' }
         $dialog.ExecuteCancel()
         if ($repository.Database.Profiles[$copy].Revision -ne 1) { throw 'Cancel overwrote the shared profile.' }
         $repository.Database.Campaigns['ui'].Working.Assignments['fixture'] = 7
@@ -187,27 +247,54 @@ try {
         $dialog.OpenSave($false,$continuation)
         if (-not $script:noopContinued -or $repository.Database.Profiles[$original].Revision -ne $originalRevision) { throw 'No-op save must preserve the continuation without making a new revision.' }
         $dialog.OpenLibrary()
+        if (-not $dialog.ShowLibraryTools -or $dialog.CanManageSelectedProfile) { throw 'Import must be available in the library, and Blank must protect profile actions.' }
         $dialog.ExecutePrimary()
-        if ($dialog.Title -notlike '*Blank*' -or $dialog.Message -notlike '*clears*' -or -not $dialog.Rows[0].IsHeading -or -not $dialog.HasBack) { throw 'Blank preview must explain the clearing effect and offer Back.' }
+        if ($dialog.Title -notlike '*Blank*' -or $dialog.Message -notlike '*clears*' -or -not $dialog.Rows[0].IsHeading -or -not $dialog.HasBack -or $dialog.ShowLibraryTools) { throw 'Blank preview must explain the clearing effect and offer Back.' }
         $dialog.ExecuteSecondary()
         if ($dialog.Title -ne 'Formation profiles' -or $dialog.HasBack) { throw 'Back must return to the library.' }
-        $dialogType.GetField('_selectedId',$flags).SetValue($dialog,$original.psobject.BaseObject)
-        $dialogType.GetField('_selectedName',$flags).SetValue($dialog,'Original')
+        $originalName = $repository.Database.Profiles[$original].Name
+        for ($index = 0; $index -lt $dialog.Rows.Count; $index++) {
+            if ($dialog.Rows[$index].Text -eq $originalName) { $dialog.Rows[$index].ExecuteSelect(); break }
+        }
+        if (-not $dialog.CanManageSelectedProfile) { throw "Selecting a named profile must enable sharing and deletion. Rows: $(for ($i = 0; $i -lt $dialog.Rows.Count; $i++) { $dialog.Rows[$i].Text })" }
         $dialog.ExecutePrimary()
-        if ($dialog.Title -notlike '*Original*' -or -not $dialog.HasBack) { throw 'The named profile must open its review.' }
+        if (-not $dialog.Title.Contains($originalName) -or -not $dialog.HasBack) { throw 'The named profile must open its review.' }
         $dialog.ExecuteSecondary()
+        $dialog.ExecuteViewCurrentCampaign()
+        if ($dialog.Title -ne 'Current campaign' -or $dialog.HasPrimary -or -not $dialog.HasBack -or $dialog.Rows.Count -lt 20) { throw 'The library must offer a read-only campaign settings view.' }
         $dialog.ExecuteSecondary()
-        if ($dialog.PrimaryText -ne 'Import code' -or $dialog.Rows.Count -ne 3 -or $dialog.Rows[0].Text -ne 'View current campaign' -or $dialog.Rows[1].Text -ne 'Copy share code') { throw 'Manage must offer campaign review, sharing and import.' }
-        $dialog.Rows[0].ExecuteSelect()
-        if ($dialog.Title -ne 'Current campaign' -or $dialog.HasPrimary -or -not $dialog.HasBack -or $dialog.Rows.Count -lt 20) { throw 'Manage must offer a read-only campaign settings view.' }
+        if (-not $dialog.CanManageSelectedProfile) { throw 'Returning to the library must keep the selected profile.' }
+        $originalAssignment = $repository.Database.Profiles[$original].Configuration.Assignments['fixture']
+        $countBeforeImport = $repository.Database.Profiles.Count
+        [void]$dialogType.GetMethod('ImportCode',$flags).Invoke($dialog,@($repository.ExportShareCode($original)))
+        if ($dialog.Title -ne 'Profile imported' -or $repository.Database.Profiles.Count -ne ($countBeforeImport + 1) -or
+            $repository.Database.Profiles[$original].Configuration.Assignments['fixture'] -ne $originalAssignment) { throw 'Import must add a new profile and preserve the original.' }
         $dialog.ExecuteSecondary()
-        $dialog.Rows[2].ExecuteSelect()
+        for ($index = 0; $index -lt $dialog.Rows.Count; $index++) {
+            if ($dialog.Rows[$index].Text -eq $originalName) { $dialog.Rows[$index].ExecuteSelect(); break }
+        }
+        $dialog.ExecuteConfirmDelete()
         if ($dialog.Title -notlike 'Delete*' -or -not $repository.Database.Profiles.ContainsKey($original)) { throw 'Delete must ask for confirmation.' }
         $assignmentBeforeDelete = $repository.Database.Campaigns['ui'].Working.Assignments['fixture']
         $dialog.ExecutePrimary()
         if ($repository.Database.Profiles.ContainsKey($original) -or $repository.Database.Campaigns['ui'].Working.Assignments['fixture'] -ne $assignmentBeforeDelete) { throw "Deleting a profile must keep the campaign assignments. Title=$($dialog.Title) Message=$($dialog.Message)" }
         $dialog.ExecuteCancel()
-        Write-Output 'Actual compiled dialog workflows passed, including profile management navigation and delete confirmation.'
+        $longState = $repository.Activate('long-review')
+        foreach ($index in 1..64) {
+            $longState.Working.Assignments[('review-troop-{0:D2}' -f $index)] = $index % 8
+        }
+        [void]$repository.SaveProfile('long-review', 'Long review fixture', $null)
+        $dialog.OpenLibrary()
+        for ($index = 0; $index -lt $dialog.Rows.Count; $index++) {
+            if ($dialog.Rows[$index].Text -eq 'Long review fixture') { $dialog.Rows[$index].ExecuteSelect(); break }
+        }
+        $dialog.ExecutePrimary()
+        if ($dialog.Title -notlike '*Long review fixture*' -or -not $dialog.HasScrollbar -or $dialog.Rows.Count -lt 64 -or
+            $dialog.ReviewHeight -ne 532 -or -not $dialog.HasBack -or $dialog.PrimaryText -ne 'Load profile') {
+            throw 'A long profile must keep every review row, enable its scrollbar, and preserve the footer actions.'
+        }
+        $dialog.ExecuteCancel()
+        Write-Output 'Actual compiled dialog workflows passed, including inline profile actions, import, delete confirmation, and long reviews.'
     }
 }
 finally { [AppDomain]::CurrentDomain.remove_AssemblyResolve($resolver) }

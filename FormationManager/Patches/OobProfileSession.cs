@@ -75,8 +75,7 @@ namespace FormationManager.Patches
             var before = new DeploymentSnapshot(viewModel);
             try
             {
-                OrderOfBattleVMInitializePatch.ApplyCurrent(viewModel);
-                before.RestoreOrders();
+                before.ApplyPlan(viewModel);
                 RecordBaseline();
             }
             catch
@@ -95,8 +94,7 @@ namespace FormationManager.Patches
             try
             {
                 ProfileManager.SetBattle(Mission.Current, context);
-                OrderOfBattleVMInitializePatch.ApplyCurrent(viewModel);
-                before.RestoreOrders();
+                before.ApplyPlan(viewModel);
                 RecordBaseline();
                 _undo = before;
             }
@@ -147,7 +145,18 @@ namespace FormationManager.Patches
                 }
             }
 
-            public void RestoreOrders()
+            public void ApplyPlan(OrderOfBattleVM viewModel)
+            {
+                var layout = OrderOfBattleVMInitializePatch.ApplyCurrent(viewModel);
+                RestoreOrders();
+                if (layout != null)
+                {
+                    int locked = OobWeightDistributor.LockManagedSliders(viewModel, layout);
+                    Logger.Log($"[OobProfileSession] Deployment complete. Locked {locked} managed formation sliders.");
+                }
+            }
+
+            private void RestoreOrders()
             {
                 foreach (var entry in _orders)
                 {
@@ -174,14 +183,21 @@ namespace FormationManager.Patches
                             item.Classes[i].SetWeightAdjustmentLock(false);
                             item.Classes[i].IsLocked = false;
                             item.Classes[i].Weight = weights[i].Weight;
-                            item.Classes[i].SetWeightAdjustmentLock(weights[i].Locked);
-                            item.Classes[i].IsLocked = weights[i].Locked;
                         }
                     }
                     foreach (var pair in _members)
                         if (pair.Key.IsActive() && pair.Key.Mission == Mission && pair.Key.Formation != pair.Value) pair.Key.Formation = pair.Value;
                     foreach (var item in viewModel.FormationsFirstHalf.Concat(viewModel.FormationsSecondHalf)) item.OnSizeChanged();
                     RestoreOrders();
+                    foreach (var item in viewModel.FormationsFirstHalf.Concat(viewModel.FormationsSecondHalf))
+                    {
+                        if (item.Formation == null || !_weights.TryGetValue(item.Formation.Index, out var weights)) continue;
+                        for (int i = 0; i < item.Classes.Count && i < weights.Length; i++)
+                        {
+                            item.Classes[i].SetWeightAdjustmentLock(weights[i].Locked);
+                            item.Classes[i].IsLocked = weights[i].Locked;
+                        }
+                    }
                 }
                 finally { OrderOfBattleDefaultSession.Complete(); }
             }

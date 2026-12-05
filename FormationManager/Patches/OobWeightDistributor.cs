@@ -11,7 +11,6 @@ namespace FormationManager.Patches
     {
         public static void DistributeWeights(OrderOfBattleVM viewModel, OobFormationLayout layout)
         {
-            var settings = Settings.Instance;
             int[,] classCounts = GetClassCounts(layout);
             int[] totalByClass = GetTotals(classCounts);
 
@@ -30,12 +29,13 @@ namespace FormationManager.Patches
         /// Lock after native refresh/distribution. Bannerlord can recreate class VMs
         /// during that flow, so locking earlier can be silently discarded.
         /// </summary>
-        public static void LockManagedSliders(OrderOfBattleVM viewModel, OobFormationLayout layout)
+        public static int LockManagedSliders(OrderOfBattleVM viewModel, OobFormationLayout layout)
         {
             var settings = Settings.Instance;
             if (settings?.LockManagedOobSliders != true || !FormationAssignmentResolver.HasCustomDefaults(settings))
-                return;
+                return 0;
 
+            int locked = 0;
             int[,] classCounts = GetClassCounts(layout);
             foreach (var item in viewModel.FormationsFirstHalf.Concat(viewModel.FormationsSecondHalf))
             {
@@ -54,10 +54,12 @@ namespace FormationManager.Patches
                         // reliable across OOB VM refreshes.
                         classViewModel.SetWeightAdjustmentLock(true);
                         classViewModel.IsLocked = true;
+                        locked++;
                         Logger.Log($"[OobWeightDistributor] Locked formation {formationIndex + 1} {classViewModel.Class} slider.");
                     }
                 }
             }
+            return locked;
         }
 
         private static int[,] GetClassCounts(OobFormationLayout layout)

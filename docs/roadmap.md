@@ -66,3 +66,10 @@ This belongs to the pre-battle/OOB layer: it has the complete roster and can
 make deliberate whole-formation decisions. Mid-battle reassignment remains an
 optional, narrow agent-level system for state changes such as mounting,
 dismounting, and out-of-ammo backline rules.
+
+## Partial profile loading
+
+Explore letting players choose which parts of a profile to load, such as troop
+assignments/plans and role rules, with clear checkboxes in the preview. This
+could preserve unrelated current configuration, but needs careful UX and merge
+semantics so users can tell what will be replaced before applying it.

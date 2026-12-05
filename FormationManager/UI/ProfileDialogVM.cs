@@ -55,14 +55,14 @@ namespace FormationManager.UI
         private string _selectedName = "Blank";
         private string _name = string.Empty;
         private bool _isOpen;
+        private bool _isLibrary;
         private bool _dontShowAgain;
         private ProfileModalLayer? _modal;
         public static ProfileDialogVM? Active { get; private set; }
         [DataSourceProperty] public bool HasRows => Rows.Count > 0;
-        [DataSourceProperty] public int DialogHeight => HasRows ? 760 : ShowName ? 340 : 380;
-        [DataSourceProperty] public int ReviewTop => ShowName ? 220 : 148;
+        [DataSourceProperty] public int ReviewTop => ShowName ? 220 : ShowLibraryTools ? 196 : 148;
         private int RowsHeight => Rows.Sum(row => row.RowHeight);
-        [DataSourceProperty] public int ReviewHeight => Math.Min(RowsHeight, ShowSaveWarningToggle ? 490 : ShowName ? 420 : 532);
+        [DataSourceProperty] public int ReviewHeight => Math.Min(RowsHeight, ShowSaveWarningToggle ? 490 : ShowName ? 420 : ShowLibraryTools ? 484 : 532);
         [DataSourceProperty] public bool HasScrollbar => RowsHeight > ReviewHeight;
         public event Action<bool>? OpenChanged;
         public void CheckEscape(TaleWorlds.ScreenSystem.ScreenLayer layer) => _modal?.CheckEscape(layer);
@@ -77,16 +77,18 @@ namespace FormationManager.UI
         [DataSourceProperty] public bool HasSecondary => _secondary != null;
         [DataSourceProperty] public bool HasBack => HasSecondary && SecondaryText == "Back";
         [DataSourceProperty] public bool HasOtherAction => HasSecondary && !HasBack;
+        [DataSourceProperty] public bool ShowLibraryTools => _isLibrary && _oob == null;
+        [DataSourceProperty] public bool CanManageSelectedProfile => ShowLibraryTools && _selectedId != null;
         [DataSourceProperty] public bool CanContinue { get; private set; } = true;
         [DataSourceProperty] public bool ShowName { get; private set; }
         [DataSourceProperty] public bool ShowSaveWarningToggle { get; private set; }
         [DataSourceProperty] public string Name { get => _name; set { _name = value; OnPropertyChanged(nameof(Name)); } }
-        [DataSourceProperty] public bool DontShowAgain { get => _dontShowAgain; set { _dontShowAgain = value; OnPropertyChanged(nameof(DontShowAgain)); OnPropertyChanged(nameof(SaveWarningLabel)); } }
-        [DataSourceProperty] public string SaveWarningLabel => (DontShowAgain ? "[x] " : "[ ] ") + "Don't show again";
+        [DataSourceProperty] public bool DontShowAgain { get => _dontShowAgain; set { _dontShowAgain = value; OnPropertyChanged(nameof(DontShowAgain)); } }
         [DataSourceProperty] public MBBindingList<ProfileDialogRowVM> Rows { get; } = new();
 
-        private void Show(string title, string message, string primary, Action? action, IEnumerable<string>? rows = null, string secondary = "", Action? secondaryAction = null)
+        private void Show(string title, string message, string primary, Action? action, IEnumerable<string>? rows = null, string secondary = "", Action? secondaryAction = null, bool isLibrary = false)
         {
+            _isLibrary = isLibrary;
             Title = title; Message = message; PrimaryText = primary; _primary = action;
             SecondaryText = secondary; _secondary = secondaryAction; CanContinue = action != null;
             ShowName = false; ShowSaveWarningToggle = false;
@@ -107,7 +109,7 @@ namespace FormationManager.UI
 
         private void Notify()
         {
-            foreach (string property in new[] { nameof(IsOpen), nameof(Title), nameof(Message), nameof(PrimaryText), nameof(HasPrimary), nameof(SecondaryText), nameof(HasSecondary), nameof(HasBack), nameof(HasOtherAction), nameof(CanContinue), nameof(ShowName), nameof(ShowSaveWarningToggle), nameof(HasRows), nameof(DialogHeight), nameof(ReviewTop), nameof(ReviewHeight), nameof(HasScrollbar) }) OnPropertyChanged(property);
+            foreach (string property in new[] { nameof(IsOpen), nameof(Title), nameof(Message), nameof(PrimaryText), nameof(HasPrimary), nameof(SecondaryText), nameof(HasSecondary), nameof(HasBack), nameof(HasOtherAction), nameof(ShowLibraryTools), nameof(CanManageSelectedProfile), nameof(CanContinue), nameof(ShowName), nameof(ShowSaveWarningToggle), nameof(HasRows), nameof(ReviewTop), nameof(ReviewHeight), nameof(HasScrollbar) }) OnPropertyChanged(property);
         }
 
         public void OpenLibrary() => ShowLibrary(null);
@@ -120,8 +122,7 @@ namespace FormationManager.UI
             if (_oob != null && !MissionGuards.HasFullPlayerCommand(Mission.Current)) return;
             _afterSave = null;
             _selectedId = null; _selectedName = "Blank";
-            Show("Formation profiles", "Select a profile, then choose Review to see what it will apply.", "Review", Preview,
-                secondary: _oob == null ? "Manage" : string.Empty, secondaryAction: _oob == null ? OpenManagement : (Action?)null);
+            Show("Formation profiles", "Select a profile, then choose Review to see what it will apply.", "Review", Preview, isLibrary: true);
             AddProfileRow(null, "Blank", "No saved assignments or splits");
             foreach (var profile in ProfileManager.Repository!.Database.Profiles.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
             {
@@ -139,25 +140,30 @@ namespace FormationManager.UI
             {
                 _selectedId = id; _selectedName = name;
                 foreach (var item in Rows) item.IsSelected = item == row;
+                OnPropertyChanged(nameof(CanManageSelectedProfile));
             }, detail: detail);
             Rows.Add(row);
             return row;
         }
 
-        private void OpenManagement()
+        [DataSourceMethod] public void ExecuteViewCurrentCampaign()
         {
-            bool hasSelection = _selectedId != null && ProfileManager.Repository!.Database.Profiles.ContainsKey(_selectedId);
-            Show(hasSelection ? "Manage “" + _selectedName + "”" : "Manage formation profiles",
-                hasSelection ? "Share or delete this saved profile, or import a share code from your clipboard."
-                    : "Import a share code from your clipboard. Select a named profile in the library to share or delete it.",
-                "Import code", ImportFromClipboard, secondary: "Back", secondaryAction: BackToLibrary);
-            Rows.Add(new ProfileDialogRowVM("View current campaign", () => Run(() => ShowProfilePreview(currentCampaign: true))));
-            if (hasSelection)
-            {
-                Rows.Add(new ProfileDialogRowVM("Copy share code", () => Run(CopyShareCode)));
-                Rows.Add(new ProfileDialogRowVM("Delete profile…", () => Run(ConfirmDelete)));
-            }
-            Notify();
+            if (ShowLibraryTools) Run(() => ShowProfilePreview(currentCampaign: true));
+        }
+
+        [DataSourceMethod] public void ExecuteImportCode()
+        {
+            if (ShowLibraryTools) Run(ImportFromClipboard);
+        }
+
+        [DataSourceMethod] public void ExecuteCopyShareCode()
+        {
+            if (CanManageSelectedProfile) Run(CopyShareCode);
+        }
+
+        [DataSourceMethod] public void ExecuteConfirmDelete()
+        {
+            if (CanManageSelectedProfile) Run(ConfirmDelete);
         }
 
         private void CopyShareCode()
@@ -166,17 +172,22 @@ namespace FormationManager.UI
 
             string code = ProfileManager.Repository!.ExportShareCode(_selectedId);
             TaleWorlds.InputSystem.Input.SetClipboardText(code);
-            Show("Share code copied", "Send the code to another player. They can copy it and choose Profiles → Manage → Import code.",
-                string.Empty, null, secondary: "Back", secondaryAction: OpenManagement);
+            Show("Share code copied", "Send the code to another player. They can copy it and choose Profiles → Import code.",
+                string.Empty, null, secondary: "Back", secondaryAction: BackToLibrary);
         }
 
         private void ImportFromClipboard()
         {
-            var profile = ProfileManager.Repository!.ImportShareCode(TaleWorlds.InputSystem.Input.GetClipboardText() ?? string.Empty);
+            ImportCode(TaleWorlds.InputSystem.Input.GetClipboardText() ?? string.Empty);
+        }
+
+        private void ImportCode(string code)
+        {
+            var profile = ProfileManager.Repository!.ImportShareCode(code);
             _selectedId = profile.Id;
             _selectedName = profile.Name;
-            Show("Profile imported", "“" + profile.Name + "” is now in your profile library. Review it before applying it to your party.",
-                "Review", Preview, secondary: "Back", secondaryAction: OpenLibrary);
+            Show("Profile imported", "“" + profile.Name + "” was added as a new profile. Review it before applying it to your party.",
+                "Review", Preview, secondary: "Back", secondaryAction: BackToLibrary);
         }
 
         private void ConfirmDelete()
@@ -185,7 +196,7 @@ namespace FormationManager.UI
 
             string id = _selectedId;
             Show("Delete “" + _selectedName + "”?", "This removes the saved profile from the library. Campaigns using it keep their current assignments and drafts.",
-                "Delete", () => { ProfileManager.DeleteNamed(id); OpenLibrary(); }, secondary: "Back", secondaryAction: OpenManagement);
+                "Delete", () => { ProfileManager.DeleteNamed(id); OpenLibrary(); }, secondary: "Back", secondaryAction: BackToLibrary);
         }
 
         private void Preview() => ShowProfilePreview(currentCampaign: false);
@@ -225,7 +236,8 @@ namespace FormationManager.UI
             {
                 rows.Add(new ProfileDialogRowVM("Install-wide formation rules (MCM)", kind: ProfileDialogRowKind.Heading));
                 foreach (string rule in FormationRuleSettings.Defaults.Keys)
-                    rows.Add(new ProfileDialogRowVM(ProfileText.Label(rule), value: ProfileText.Value(rule, configuration.Rules.Get<int>(rule))));
+                    if (typeof(Settings).GetProperty(rule) != null)
+                        rows.Add(new ProfileDialogRowVM(ProfileText.Label(rule), value: ProfileText.Value(rule, configuration.Rules.Get<int>(rule))));
             }
 
             string message = currentCampaign ? "Review this campaign’s committed assignments alongside the install-wide formation rules."
@@ -234,7 +246,7 @@ namespace FormationManager.UI
                 : (_oob == null ? "Loading this profile replaces your current profile assignments and splits." : "Applying this profile replaces the assignments and splits for this battle.");
             Show(currentCampaign ? "Current campaign" : (_oob == null ? "Load “" : "Apply “") + _selectedName + "”", message,
                 currentCampaign ? string.Empty : _oob == null ? "Load profile" : "Apply to battle", !currentCampaign && report.CanApply ? RequestLoad : (Action?)null,
-                secondary: "Back", secondaryAction: currentCampaign ? OpenManagement : BackToLibrary);
+                secondary: "Back", secondaryAction: BackToLibrary);
             foreach (var row in rows) Rows.Add(row);
             Notify();
         }
@@ -369,7 +381,6 @@ namespace FormationManager.UI
             catch (InvalidDataException ex) { Message = ex.Message; OnPropertyChanged(nameof(Message)); }
             catch (Exception ex) { Data.Logger.Log("[Profiles] Dialog operation failed: " + ex); Message = "This action could not be completed. Check the Formation Manager log for details."; OnPropertyChanged(nameof(Message)); }
         }
-        [DataSourceMethod] public void ExecuteToggleWarning() { DontShowAgain = !DontShowAgain; }
         [DataSourceMethod] public void ExecuteCancel()
         {
             bool wasOpen = _isOpen;

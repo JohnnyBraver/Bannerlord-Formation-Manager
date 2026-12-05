@@ -1,29 +1,31 @@
 # Changelog - Formation Manager
 
-## [v0.6.0] (Unreleased)
+## [v0.6.0] - 2026-12-05
 
 ### Added
 
-- Save named formation profiles from the Party screen with troop assignments, simple and advanced splits, and role splits. The profile review shows pending edits and warns before overwriting a shared profile.
-- Share saved profiles with clipboard codes. The Party profile library can import codes and delete saved profiles while keeping each campaign's working assignments and drafts.
-- Apply a profile in Order of Battle for the current battle and its reinforcements. Undo restores the previous deployment. Manual deployment changes also guide where matching reinforcements arrive.
-- Configure a separate horse archer formation for remounting. **Use Troop Role Defaults for Mount Changes** lets mounting and dismounting use equipment-based role defaults.
+- Expand your player hero in the Party screen to manage named formation profiles alongside role plans. Profiles contain troop assignments, simple and advanced splits, and role splits.
+- Share profiles with clipboard codes. Import creates a new library entry, and deleting a saved profile preserves the working assignments and drafts of campaigns that used it.
+- Review a profile in a scrollable preview before loading. The review shows saved assignments, notices, and troop types using default placement. The library also offers a read-only view of the current campaign.
+- Apply a profile in Order of Battle for the current battle and its reinforcements. Applying a profile respects the managed-slider lock setting. Undo restores the previous deployment and slider locks. Manual deployment changes guide where matching reinforcements arrive.
+- The profile library lives outside game saves. Older per-character assignments appear as imported profiles and can be reviewed before loading.
+- **Lancers** are available in Party role plans and MCM defaults. Mounted melee troops with a couchable polearm can get their own formation. Lancers default to formation III and can be assigned to formations I–VIII.
+- Battle logs trace reinforcement arrivals, mounts and dismounts, casualties, and ranged ammo depletion by agent ID.
 
 ### Changed
 
-- MCM formation rules and preferences apply across all campaigns. Existing campaign rules and older profile rules remain available as **Formation rules from …** MCM presets.
-- Formation management requires Bannerlord's full general command. It covers regular troops in the commanded army, including allied reinforcements. Army followers and sergeants use native formation handling. The allied troop opt-ins have been retired.
-- The advanced editor keeps **Save**, **Clear**, and **Restore** in fixed positions. Save can apply a preview directly. With autosave off, Clear stages the removal and Restore can recover the active plan before it is cleared. Turning off advanced plans suspends their use until the setting is re-enabled.
-- **Lancers** are available in Party role plans and MCM defaults. Mounted melee troops with a couchable polearm can get their own formation. Lancers default to formation III and can be assigned to formations I–VIII.
-- Requires the updated Troop Classifier v0.3.0 build with Lancer support. Profile coverage checks all possible equipment roles when spawned-equipment classification is enabled.
+- MCM groups settings under General, Deployment, Mid-Battle Reassignment, Formation Plan Editor, and Profiles. Version 0.6 starts with fresh install-wide MCM settings. Saved troop assignments and formation plans remain available. Older formation rules can still be loaded from **Formation rules from …** MCM presets.
+- Formation management requires Bannerlord's full general command in regular field battles. This includes regular allied troops in the army you command. Army followers and sergeants use native formation handling. The allied troop opt-ins have been retired.
+- Mount-change and out-of-ammo reassignment have independent switches. Mount changes use equipment-based role defaults by default. The basic horse archer formation also serves as the remount fallback.
+- Player-issued Dismount orders keep riders in their formation while the order is active. Mount and ammo reassignment stop for the rest of the battle when the player character goes down. Reinforcements still follow the active battle profile.
+- The existing role editor uses native formation highlights and fixed **Save roles**, **Clear**, and **Restore** controls. **Apply Troop and Role Plan Edits Automatically** covers role plans and advanced troop plans.
+- The advanced troop editor keeps **Save**, **Clear**, and **Restore** in fixed positions. Save can apply a preview directly. With automatic application off, Clear stages the removal and Restore can recover the active plan. Turning off advanced plans suspends their use until the setting is re-enabled.
+- Requires the updated Troop Classifier v0.3.0 build with Lancer support. Profile reviews check all possible equipment roles when individual battle equipment classification is enabled.
 
 ### Fixed
 
-- Riders stay in their formation while a player-issued Dismount order is active. Losing a mount in combat still allows reassignment when that order is inactive.
-- Expand your player hero in the Party roster to access profile controls and role formation plans in one panel. The role editor uses native formation highlights and keeps **Save roles**, **Clear**, and **Restore** in fixed positions. The **Autosave Formation Plans** setting applies to both role and advanced troop plans.
-- The profile review scrollbar scrolls through the full list, and modal shortcuts stay within the dialog.
-- Default-placement rows start with an empty advanced editor, and role badges refresh when a profile is loaded. The profile review lists troop types using default placement.
-- Profile previews group the overview, notices, saved assignments, and default placement. Loading Blank explains what it clears before you apply it.
+- Fixed reinforcement placement and mid-battle reassignment being skipped after Bannerlord removed its deployment handler at the start of combat. The regular field battle whitelist also excludes the derived siege handler.
+- Fixed integer overflow when allocating troops proportionally with very large formation targets.
 
 ## [v0.5.3] - 2026-10-16
 

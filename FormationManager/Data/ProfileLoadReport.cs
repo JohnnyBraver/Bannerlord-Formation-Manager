@@ -62,7 +62,7 @@ namespace FormationManager.Data
             if (!rules.Get<bool>("UsePartyManagerRoleDefaults"))
             {
                 string setting = troop.NativeFormation == 1 ? "ArcherFormation" : troop.NativeFormation == 2 ? "CavalryFormation" :
-                    troop.NativeFormation == 3 ? "HorseArcherRoleFormation" : "InfantryFormation";
+                    troop.NativeFormation == 3 ? "HorseArcherRemountFormation" : "InfantryFormation";
                 int target = rules.Get<int>(setting);
                 if (rules.IsCustom(setting) && target >= 1 && target <= 8)
                     return new AssignmentResolution(AssignmentRuleSource.NativeClassSetting, "Custom native-class placement");

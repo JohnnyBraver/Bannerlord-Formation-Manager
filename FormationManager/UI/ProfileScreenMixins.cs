@@ -21,7 +21,8 @@ namespace FormationManager.UI
         public override void OnFinalize() => ProfileManager.FlushWorking();
     }
 
-    [ViewModelMixin(nameof(OrderOfBattleVM.RefreshValues))]
+    // The campaign uses a derived Order of Battle view model.
+    [ViewModelMixin(nameof(OrderOfBattleVM.RefreshValues), true)]
     internal sealed class OobProfileMixin : BaseViewModelMixin<OrderOfBattleVM>
     {
         private bool _camera;

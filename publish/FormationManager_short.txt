@@ -1,1 +1,1 @@
-Set persistent troop and role formation defaults, plan multi-formation splits, and fine-tune deployments in Bannerlord's Order of Battle screen.
+Save and share formation profiles, assign or split troops in the Party screen, and apply your plans in Bannerlord’s Order of Battle.

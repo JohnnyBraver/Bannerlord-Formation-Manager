@@ -41,8 +41,14 @@ namespace FormationManager.Data
             var settings = Settings.Instance ?? new Settings();
             foreach (string key in FormationRuleSettings.Defaults.Keys)
             {
-                var property = typeof(Settings).GetProperty(key)!;
-                rules.Set(key, Convert.ToInt32(property.GetValue(settings)));
+                var property = typeof(Settings).GetProperty(key);
+                if (property == null) continue;
+                int value = Convert.ToInt32(property.GetValue(settings));
+                if (key == nameof(Settings.MountChangeReassignmentEnabled) || key == nameof(Settings.OutOfAmmoReassignmentEnabled) ||
+                    key == nameof(Settings.HorseArcherRemountFormation))
+                    rules.Values[key] = value;
+                else
+                    rules.Set(key, value);
             }
             return rules;
         }

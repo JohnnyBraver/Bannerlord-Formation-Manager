@@ -20,9 +20,9 @@ namespace FormationManager.Data
 
         private static bool HasPlacementRules(Settings? settings)
             => ProfileManager.ActiveConfiguration.HasPlacementAssignments(settings?.ShowAdvancedFormationEditor ?? true) ||
-                (settings != null && (settings.UsePartyManagerRoleDefaults || settings.AutoReassignmentEnabled ||
+                (settings != null && (settings.UsePartyManagerRoleDefaults || settings.MountChangeReassignmentEnabled || settings.OutOfAmmoReassignmentEnabled ||
                     settings.InfantryFormation != 1 || settings.ArcherFormation != 2 || settings.CavalryFormation != 3 ||
-                    settings.HorseArcherRoleFormation != 4));
+                    settings.HorseArcherRemountFormation != 4));
 
         /// <summary>
         /// Returns only formations explicitly active in the troop's plan. For a
@@ -68,10 +68,6 @@ namespace FormationManager.Data
             int[] activeIndices = GetActivePlanFormationIndices(character, settings);
             return activeIndices.Length > 0 ? activeIndices : new[] { GetDefaultFormationIndex(character, settings) };
         }
-
-        /// <summary>Compatibility alias for callers that need effective slots.</summary>
-        public static int[] GetFormationIndices(BasicCharacterObject character, Settings? settings)
-            => GetEffectiveFormationIndices(character, settings);
 
         public static int ResolveFormationIndex(Agent? agent, BasicCharacterObject character, Settings? settings, int? unassignedFormationIndex = null)
         {
@@ -343,20 +339,6 @@ namespace FormationManager.Data
             return counts;
         }
 
-        private static bool HasConfiguredDefaultFormations(Settings? settings)
-        {
-            if (settings == null)
-                return false;
-
-            if (settings.UsePartyManagerRoleDefaults)
-                return TroopRoleCatalog.All.Any(role =>
-                    IsValidConfiguredFormation(TroopRoleCatalog.GetConfiguredFormation(role, settings)));
-
-            return IsValidConfiguredFormation(settings.InfantryFormation) ||
-                   IsValidConfiguredFormation(settings.ArcherFormation) ||
-                   IsValidConfiguredFormation(settings.CavalryFormation);
-        }
-
         internal static bool UsesAgentRoleDefaults(BasicCharacterObject character, Settings? settings)
         {
             if (character == null || settings?.UseSpawnedEquipmentClassification != true)
@@ -422,7 +404,7 @@ namespace FormationManager.Data
                 case FormationClass.Ranged:
                     return settings?.ArcherFormation ?? 0;
                 case FormationClass.HorseArcher:
-                    return settings?.HorseArcherRoleFormation ?? 4;
+                    return settings?.HorseArcherRemountFormation ?? 4;
                 case FormationClass.Cavalry:
                 case FormationClass.LightCavalry:
                 case FormationClass.HeavyCavalry:

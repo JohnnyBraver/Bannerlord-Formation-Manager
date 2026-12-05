@@ -348,14 +348,14 @@ namespace FormationManager.Patches
             finally { OrderOfBattleDefaultSession.Complete(); }
         }
 
-        public static void ApplyCurrent(OrderOfBattleVM __instance)
+        public static OobFormationLayout? ApplyCurrent(OrderOfBattleVM __instance)
         {
             OrderOfBattleDefaultSession.Begin(Mission.Current);
             try
             {
                 var settings = Settings.Instance;
                 if (settings == null || !settings.ModEnabled || !MissionGuards.HasFullPlayerCommand(Mission.Current))
-                    return;
+                    return null;
 
                 Logger.Log("[OrderOfBattleVMInitializePatch] Applying role and troop assignment defaults to OOB...");
 
@@ -364,7 +364,7 @@ namespace FormationManager.Patches
                 if (team == null)
                 {
                     Logger.Log("[OrderOfBattleVMInitializePatch] PlayerTeam is null!");
-                    return;
+                    return null;
                 }
 
                 var layout = OobFormationLayout.ForActiveAgents(team, settings);
@@ -463,12 +463,7 @@ namespace FormationManager.Patches
                 });
                 foreach (var item in formationsList)
                     item.OnSizeChanged();
-                OobWeightDistributor.LockManagedSliders(__instance, layout);
-
-                string sliderState = settings.LockManagedOobSliders && FormationAssignmentResolver.HasCustomDefaults(settings)
-                    ? "managed native OOB sliders are locked"
-                    : "native OOB sliders remain available";
-                Logger.Log($"[OrderOfBattleVMInitializePatch] Defaults applied; {sliderState}.");
+                return layout;
             }
             finally
             {

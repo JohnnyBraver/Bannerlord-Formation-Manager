@@ -23,13 +23,19 @@ namespace FormationManager.Data
             ["UseTroopRoleDefaultsForMountChanges"] = 0, ["HorseArcherRemountFormation"] = 4,
             ["InfantryFormation"] = 1, ["ArcherFormation"] = 2, ["CavalryFormation"] = 3,
             ["BacklineFormation"] = 8, ["MountedBacklineFormation"] = 8,
-            ["BacklineReassignmentEnabled"] = 0, ["PrioritizeWeightsInSmallStacks"] = 0,
+            ["BacklineReassignmentEnabled"] = 0, ["MountChangeReassignmentEnabled"] = 0, ["OutOfAmmoReassignmentEnabled"] = 0, ["PrioritizeWeightsInSmallStacks"] = 0,
             ["ShowAdvancedFormationEditor"] = 1
         };
 
         public T Get<T>(string name)
         {
-            int value = Values.TryGetValue(name, out int stored) ? stored : Defaults[name];
+            int value = Values.TryGetValue(name, out int stored) ? stored : name switch
+            {
+                "HorseArcherRemountFormation" => Get<int>("HorseArcherRoleFormation"),
+                "MountChangeReassignmentEnabled" => Get<int>("AutoReassignmentEnabled"),
+                "OutOfAmmoReassignmentEnabled" => Get<bool>("AutoReassignmentEnabled") && Get<bool>("BacklineReassignmentEnabled") ? 1 : 0,
+                _ => Defaults[name]
+            };
             if (name == "LancerFormation" && value == 0) value = Defaults[name];
             if (typeof(T) == typeof(bool)) return (T)(object)(value != 0);
             return (T)(object)value;
@@ -42,7 +48,7 @@ namespace FormationManager.Data
             else Values[name] = number;
         }
 
-        public bool IsCustom(string name) => Values.ContainsKey(name) && Get<int>(name) != Defaults[name];
+        public bool IsCustom(string name) => Defaults.TryGetValue(name, out var defaultValue) && Get<int>(name) != defaultValue;
 
         public FormationRuleSettings Clone() => new() { Values = new Dictionary<string, int>(Values) };
     }
@@ -80,9 +86,9 @@ namespace FormationManager.Data
 
         [JsonIgnore]
         public bool HasPlacementRules => HasPlacementAssignments(Rules.Get<bool>("ShowAdvancedFormationEditor")) ||
-            Rules.Get<bool>("UsePartyManagerRoleDefaults") || Rules.Get<bool>("AutoReassignmentEnabled") ||
+            Rules.Get<bool>("UsePartyManagerRoleDefaults") || Rules.Get<bool>("MountChangeReassignmentEnabled") || Rules.Get<bool>("OutOfAmmoReassignmentEnabled") ||
             Rules.IsCustom("InfantryFormation") || Rules.IsCustom("ArcherFormation") || Rules.IsCustom("CavalryFormation") ||
-            Rules.IsCustom("HorseArcherRoleFormation");
+            Rules.IsCustom("HorseArcherRemountFormation");
 
         internal bool HasPlacementAssignments(bool advancedPlansEnabled) => Assignments.Count > 0 || SecondaryAssignments.Count > 0 ||
             (advancedPlansEnabled && DeploymentPlans.Count > 0) ||
@@ -264,7 +270,8 @@ namespace FormationManager.Data
         public static string Formation(int index) => index >= 0 && index < 8 ? new[] { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }[index] : "Invalid formation";
         public static string Label(string key) => System.Text.RegularExpressions.Regex.Replace(key.Replace('_', ' '), "(?<=[a-z])(?=[A-Z])", " ")
             .Replace("Use Party Manager Role Defaults", "Troop role defaults").Replace("Show Advanced Formation Editor", "Advanced formation plans")
-            .Replace("Auto Reassignment Enabled", "Automatic reassignment").Replace("Backline Reassignment Enabled", "Out-of-ammunition routing");
+            .Replace("Mount Change Reassignment Enabled", "Mount-change reassignment").Replace("Out Of Ammo Reassignment Enabled", "Out-of-ammunition routing")
+            .Replace("Horse Archer Remount Formation", "Basic horse archer formation");
         public static string Value(string key, int value) => key.EndsWith("Formation", StringComparison.Ordinal) ? Formation(value - 1) : value == 0 ? "Off" : value == 1 ? "On" : "Invalid value";
         public static string Summary(ProfileConfiguration config, bool includeRules = true) =>
             $"{config.Assignments.Keys.Concat(config.SecondaryAssignments.Keys).Concat(config.DeploymentPlans.Keys).Distinct().Count()} troop plans · {config.RoleAssignments.Count} role rules" +

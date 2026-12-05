@@ -18,6 +18,7 @@ namespace FormationManager.Patches
             Mission __instance,
             IAgentOriginBase troopOrigin,
             bool isPlayerSide,
+            bool isReinforcement,
             Agent __result)
         {
             if (__result == null)
@@ -33,23 +34,22 @@ namespace FormationManager.Patches
             if (!MissionGuards.HasFullPlayerCommand(__instance)) return;
             ProfileManager.EnsureBattle(__instance);
 
+            if (!isPlayerSide || !TroopControlScope.ShouldManage(__result, settings))
+                return;
+
+            __instance.GetMissionBehavior<MissionTroopReassignmentBehavior>()?.TrackSpawn(__result);
+            if (isReinforcement)
+                Logger.Log($"[BattleEvent] Reinforcement {MissionTroopReassignmentBehavior.Describe(__result)} mounted={__result.HasMount}.");
+
             if (!FormationAssignmentResolver.HasCustomDefaults(settings))
-                return;
-
-            if (!MissionGuards.IsSupportedRegularBattleMission(__instance))
-                return;
-
-            if (!isPlayerSide)
-                return;
-
-            if (!TroopControlScope.ShouldManage(__result, settings))
                 return;
 
             var character = troopOrigin.Troop;
             if (character == null)
                 return;
 
-            int assignedIndex = FormationAssignmentResolver.ResolveWithSource(__result, character, settings).FormationIndex!.Value;
+            var assignment = FormationAssignmentResolver.ResolveWithSource(__result, character, settings);
+            int assignedIndex = assignment.FormationIndex!.Value;
             if (assignedIndex < 0 || assignedIndex > 7)
                 return;
 
@@ -63,12 +63,13 @@ namespace FormationManager.Patches
 
             try
             {
+                string before = MissionTroopReassignmentBehavior.Describe(__result);
                 __result.Formation = formation;
-                Logger.Log($"[MissionAgentSpawnPatch] Moved agent {character.StringId} to formation {assignedIndex} (Name: {character.Name})");
+                Logger.Log($"[MissionAgentSpawnPatch] Assigned {before} to formation {assignedIndex + 1} (source: {assignment.Source}, reinforcement: {isReinforcement}).");
             }
             catch (System.Exception ex)
             {
-                Logger.Log($"[MissionAgentSpawnPatch] Could not move {character.StringId} to formation {assignedIndex}: {ex.GetType().Name}: {ex.Message}");
+                Logger.Log($"[MissionAgentSpawnPatch] Could not move {character.StringId} to formation {assignedIndex + 1}: {ex.GetType().Name}: {ex.Message}");
             }
         }
     }

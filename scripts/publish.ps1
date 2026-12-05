@@ -22,7 +22,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $builtDll = Join-Path $buildOutput "$modName.dll"
 $subModule = Join-Path (Join-Path $repoRoot $modName) "SubModule.xml"
-$guiSource = Join-Path $buildOutput "GUI"
+$guiSource = Join-Path (Join-Path $repoRoot $modName) "GUI"
 foreach ($requiredPath in @($builtDll, $subModule, $guiSource)) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
         throw "Required build output is missing: $requiredPath"

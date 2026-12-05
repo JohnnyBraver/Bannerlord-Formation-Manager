@@ -49,9 +49,9 @@ though only the player hero could reveal it. `IsVisible="false"` hides a
 Gauntlet widget but does not stop its construction. The static editor therefore
 created 84 buttons, 104 text widgets, and 238 bindings for *every* troop row.
 
-For the A/B build, the `PartyTroopTupleRolePlanEditor` prefab patch is compiled
-out with `ROLE_PLAN_EDITOR` undefined, and role-plan binding refreshes are
-disabled. In a party with 23 live row mixins, the in-mod selection handler
+In the July A/B build, the `PartyTroopTupleRolePlanEditor` prefab patch was
+compiled out with `ROLE_PLAN_EDITOR` undefined, and role-plan binding refreshes
+were disabled. In a party with 23 live row mixins, the in-mod selection handler
 recorded 24 samples with a 15.69–34.33 ms range and an 18.85 ms average. The
 player reported the corresponding UI response as nearly instant.
 
@@ -73,8 +73,18 @@ average and matches the player-visible one-second stall. The problem is not
 role allocation logic: it is the static widget tree and the binding notifications
 sent to that tree for every troop row.
 
-Before re-enabling the feature, render role controls from a data-driven list
-that is populated only for the player hero (or from a dedicated party-screen
-panel). Do not place a large static control grid in the prefab shared by every
-troop row. Also replace the all-row selection refresh with updates to only the
-previously selected and newly selected rows.
+The current editor is visible on the selected hero row, and selection changes
+refresh the previous and current rows. The shared troop-row prefab still contains
+the role widgets. The historical measurements above do not establish current
+roster performance.
+
+
+## Mid-battle event logs
+
+Open `Documents\Mount and Blade II Bannerlord\Configs\FormationManager\log.txt` and search for `[BattleEvent]`. Agent and mount IDs are local to the current mission. Use them to match a reinforcement or a dismount to later events for the same troop. Move entries include the same troop agent ID and use the formation numbers shown in game.
+
+- **Reinforcement** records the troop's arrival before Formation Manager chooses its slot.
+- **Mount** and **Dismount** record the rider and mount. Dismount also records whether the player's Dismount order is active.
+- **Mount Killed**, **Troop Killed**, and their **Unconscious** equivalents distinguish the casualty. When the engine provides it, the log includes the attacker and whether the hit was a missile.
+- **Player Killed** or **Player Unconscious** marks when automatic mount and ammo checks stop for the rest of the battle. Reinforcement placement can still appear after that entry.
+- **Out of ammo** appears once when a tracked ranged troop runs out of usable ranged ammunition. The scan runs every three seconds. Recovering ammunition allows a later depletion to be logged again.

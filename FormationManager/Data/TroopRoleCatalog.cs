@@ -17,15 +17,15 @@ namespace FormationManager.Data
             TroopRole.LightInfantry,
             TroopRole.ShieldInfantry,
             TroopRole.ShockInfantry,
+            TroopRole.SpearInfantry,
             TroopRole.PikeInfantry,
             TroopRole.Skirmisher,
-            TroopRole.SpearInfantry,
             TroopRole.FootArcher,
             TroopRole.Crossbowman,
             TroopRole.MeleeCavalry,
             TroopRole.Lancer,
-            TroopRole.HorseArcher,
-            TroopRole.MountedSkirmisher
+            TroopRole.MountedSkirmisher,
+            TroopRole.HorseArcher
         };
 
         public static IEnumerable<TroopRole> All => AllRoles;

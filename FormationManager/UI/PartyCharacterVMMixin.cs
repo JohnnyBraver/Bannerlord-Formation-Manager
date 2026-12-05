@@ -932,7 +932,7 @@ namespace FormationManager.UI
             {
                 _autosaveHintShown = true;
                 InformationManager.DisplayMessage(new InformationMessage(
-                    "[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Autosave Formation Plans' to apply each edit immediately."));
+                    "[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Apply Troop and Role Plan Edits Automatically' to apply each edit immediately."));
             }
         }
 
