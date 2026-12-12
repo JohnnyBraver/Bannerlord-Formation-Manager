@@ -1,5 +1,15 @@
 # Changelog - Formation Manager
 
+## [v0.6.1] - 2026-12-11
+
+### Added
+
+- **Prefer Lowest-Tier Banner Bearers** is on by default under MCM → Deployment. During deployment, Bannerlord gives the lowest-tier eligible soldier in each formation priority when choosing a banner bearer. Turn the setting off to use Bannerlord's usual selection.
+
+### Fixed
+
+- Foot and mounted archers carrying their formation's banner stay with their formation when they run out of ammo. Automatic mount and dismount reassignment also skips current banner bearers, including troops who pick up their formation's dropped banner.
+
 ## [v0.6.0] - 2026-12-05
 
 ### Added

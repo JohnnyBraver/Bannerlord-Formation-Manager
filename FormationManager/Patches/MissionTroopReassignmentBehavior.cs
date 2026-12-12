@@ -145,6 +145,9 @@ namespace FormationManager.Patches
                     continue;
                 }
 
+                if (IsFormationBannerBearer(agent))
+                    continue;
+
                 if (_agentsWithRangedAmmo.Remove(agent))
                     Logger.Log($"[BattleEvent] Out of ammo {Describe(agent)} mounted={agent.HasMount}. Backline routing={settings.OutOfAmmoReassignmentEnabled}.");
 
@@ -167,7 +170,7 @@ namespace FormationManager.Patches
             if (settings == null || !settings.ModEnabled || !(ammoChecked ? settings.OutOfAmmoReassignmentEnabled : settings.MountChangeReassignmentEnabled))
                 return;
 
-            if (!IsManagedTroop(agent, settings))
+            if (!IsManagedTroop(agent, settings) || (!ammoChecked && IsFormationBannerBearer(agent)))
                 return;
 
             var character = agent.Character;
@@ -236,6 +239,10 @@ namespace FormationManager.Patches
 
         private static bool IsManagedTroop(Agent? agent, Settings settings)
             => TroopControlScope.ShouldManage(agent, settings);
+
+        private static bool IsFormationBannerBearer(Agent agent)
+            => agent.Formation is { } formation &&
+               agent.Mission.GetMissionBehavior<BannerBearerLogic>()?.GetFormationBannerBearers(formation)?.Contains(agent) == true;
 
         private static bool CanSafelyMoveAgent(Agent agent, Team expectedTeam)
         {

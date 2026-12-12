@@ -94,6 +94,14 @@ namespace FormationManager
         [SettingPropertyGroup("Deployment", GroupOrder = 1)]
         public bool LockManagedOobSliders { get; set; } = true;
 
+        [SettingPropertyBool(
+            "Prefer Lowest-Tier Banner Bearers",
+            RequireRestart = false,
+            HintText = "During deployment, prefer the lowest-tier eligible soldier in each formation when choosing its banner bearer.",
+            Order = 3)]
+        [SettingPropertyGroup("Deployment", GroupOrder = 1)]
+        public bool PreferLowestTierBannerBearers { get; set; } = true;
+
         [SettingPropertyInteger(
             "Light Infantry Formation",
             1, 8,
