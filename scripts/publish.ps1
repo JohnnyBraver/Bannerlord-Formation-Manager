@@ -23,7 +23,8 @@ if ($LASTEXITCODE -ne 0) {
 $builtDll = Join-Path $buildOutput "$modName.dll"
 $subModule = Join-Path (Join-Path $repoRoot $modName) "SubModule.xml"
 $guiSource = Join-Path (Join-Path $repoRoot $modName) "GUI"
-foreach ($requiredPath in @($builtDll, $subModule, $guiSource)) {
+$moduleDataSource = Join-Path (Join-Path $repoRoot $modName) "ModuleData"
+foreach ($requiredPath in @($builtDll, $subModule, $guiSource, $moduleDataSource)) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
         throw "Required build output is missing: $requiredPath"
     }
@@ -37,6 +38,7 @@ try {
     Copy-Item -LiteralPath $builtDll -Destination $packageBinDir
     Copy-Item -LiteralPath $subModule -Destination $packageModDir
     Copy-Item -LiteralPath $guiSource -Destination $packageModDir -Recurse
+    Copy-Item -LiteralPath $moduleDataSource -Destination $packageModDir -Recurse
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory(

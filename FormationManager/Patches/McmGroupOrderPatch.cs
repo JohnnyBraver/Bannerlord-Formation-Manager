@@ -17,7 +17,7 @@ namespace FormationManager.Patches
         {
             if (__0 is not Settings) return;
 
-            int index = __result.FindIndex(group => group.GroupNameRaw == "Mid-Battle Reassignment");
+            int index = __result.FindIndex(group => group.GroupNameRaw == Settings.MidBattleGroup);
             if (index < 0 || __result[index].Order == 2) return;
 
             // MCM assigns -1 to parents created only from nested settings.

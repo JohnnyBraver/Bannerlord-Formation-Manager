@@ -144,12 +144,12 @@ namespace FormationManager.Data
             var configuration = profile.Configuration.Clone();
             configuration.Rules = new FormationRuleSettings();
             byte[] payload = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(new SharedProfile { Name = profile.Name, Configuration = configuration }));
-            if (payload.Length > MaxSharePayloadLength) throw new InvalidDataException("This profile is too large to share as a code.");
+            if (payload.Length > MaxSharePayloadLength) throw new InvalidDataException(L.Text("{=fm_share_this_profile_is_too_large_to_share}This profile is too large to share as a code."));
             using var compressed = new MemoryStream();
             using (var gzip = new GZipStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
                 gzip.Write(payload, 0, payload.Length);
             string code = SharePrefix + Convert.ToBase64String(compressed.ToArray());
-            if (code.Length > MaxShareCodeLength) throw new InvalidDataException("This profile is too large to share as a code.");
+            if (code.Length > MaxShareCodeLength) throw new InvalidDataException(L.Text("{=fm_share_this_profile_is_too_large_to_share}This profile is too large to share as a code."));
             return code;
         }
 
@@ -157,7 +157,7 @@ namespace FormationManager.Data
         {
             code = code.Trim();
             if (code.Length > MaxShareCodeLength || !code.StartsWith(SharePrefix, StringComparison.Ordinal))
-                throw new InvalidDataException("Copy a Formation Manager share code first.");
+                throw new InvalidDataException(L.Text("{=fm_share_copy_a_formation_manager_share_code_first}Copy a Formation Manager share code first."));
 
             SharedProfile? shared;
             try
@@ -169,7 +169,7 @@ namespace FormationManager.Data
                 int read;
                 while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
                 {
-                    if (payload.Length + read > MaxSharePayloadLength) throw new InvalidDataException("The shared profile exceeds the size limit.");
+                    if (payload.Length + read > MaxSharePayloadLength) throw new InvalidDataException(L.Text("{=fm_share_the_shared_profile_exceeds_the_size_limit}The shared profile exceeds the size limit."));
                     payload.Write(buffer, 0, read);
                 }
                 string json = new UTF8Encoding(false, true).GetString(payload.ToArray());
@@ -182,12 +182,12 @@ namespace FormationManager.Data
             }
             catch (Exception ex) when (ex is FormatException || ex is DecoderFallbackException || ex is JsonException)
             {
-                throw new InvalidDataException("The share code is incomplete or invalid.", ex);
+                throw new InvalidDataException(L.Text("{=fm_share_the_share_code_is_incomplete_or_invalid}The share code is incomplete or invalid."), ex);
             }
 
             string name = shared?.Name?.Trim() ?? string.Empty;
             if (name.Length == 0 || name.Length > 100 || name.Any(char.IsControl) || shared?.Configuration == null)
-                throw new InvalidDataException("The share code does not contain a valid profile name and configuration.");
+                throw new InvalidDataException(L.Text("{=fm_share_the_share_code_does_not_contain_a}The share code does not contain a valid profile name and configuration."));
 
             var configuration = shared.Configuration;
             configuration.Rules = new FormationRuleSettings();
@@ -197,10 +197,10 @@ namespace FormationManager.Data
                 FormationPlanNormalizer.Normalize(plan);
                 if (plan.FormationTargets.Values.Sum(value => (long)value) > int.MaxValue ||
                     plan.FormationWeights.Values.Any(value => value > 100))
-                    throw new InvalidDataException("The share code contains formation targets or weights outside the supported range.");
+                    throw new InvalidDataException(L.Text("{=fm_share_the_share_code_contains_formation_targets_or}The share code contains formation targets or weights outside the supported range."));
             }
             if (!ProfileLoadReport.Create(configuration, Array.Empty<ProfileTroopCoverage>()).CanApply)
-                throw new InvalidDataException("The share code contains invalid formation assignments.");
+                throw new InvalidDataException(L.Text("{=fm_share_the_share_code_contains_invalid_formation_assignments}The share code contains invalid formation assignments."));
 
             var profile = new ProfileSnapshot { Name = name, Configuration = configuration };
             Commit(db =>

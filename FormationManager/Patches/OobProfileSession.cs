@@ -238,6 +238,94 @@ namespace FormationManager.Patches
         }
     }
 
+    [HarmonyPatch(typeof(OrderOfBattleVM), "OnFormationClassChanged")]
+    internal static class OobNewFormationPatch
+    {
+        private sealed class ProtectedDeployment
+        {
+            public readonly Dictionary<Agent, Formation> Members = new();
+            public readonly Dictionary<OrderOfBattleFormationClassVM, bool> Locks = new();
+        }
+
+        private static void Prefix(OrderOfBattleVM __instance, OrderOfBattleFormationClassVM formationClassItem,
+            FormationClass newFormationClass, out ProtectedDeployment? __state)
+        {
+            __state = null;
+            var settings = Settings.Instance;
+            var mission = Mission.Current;
+            var destinationItem = formationClassItem.BelongedFormationItem;
+            var destination = destinationItem?.Formation;
+            if (settings?.ModEnabled != true || !settings.LockManagedOobSliders ||
+                mission?.Mode != MissionMode.Deployment || !MissionGuards.HasFullPlayerCommand(mission) ||
+                OrderOfBattleDefaultSession.IsApplyingDefaults || destinationItem == null || destination == null ||
+                newFormationClass == FormationClass.Unset ||
+                destinationItem.Classes.Any(slider => !slider.IsUnset))
+                return;
+
+            var state = new ProtectedDeployment();
+            var protectedFormations = new HashSet<Formation>();
+            foreach (var item in __instance.FormationsFirstHalf.Concat(__instance.FormationsSecondHalf))
+            {
+                if (item.Formation == null || item.Formation == destination) continue;
+                foreach (var slider in item.Classes.Where(slider => slider.Class == newFormationClass))
+                {
+                    state.Locks[slider] = slider.IsLocked;
+                    if (slider.IsLocked) protectedFormations.Add(item.Formation);
+                }
+            }
+
+            var physicalClass = RefreshFormationPatch.MapToDeploymentClass(newFormationClass);
+            foreach (var agent in mission.PlayerTeam.ActiveAgents)
+                if (agent.Formation != null && protectedFormations.Contains(agent.Formation) &&
+                    TroopControlScope.ShouldManage(agent, settings) && RefreshFormationPatch.MapToDeploymentClass(agent) == physicalClass)
+                    state.Members.Add(agent, agent.Formation);
+            if (state.Members.Count > 0) __state = state;
+        }
+
+        private static void Postfix(OrderOfBattleVM __instance, OrderOfBattleFormationClassVM formationClassItem,
+            FormationClass newFormationClass, ProtectedDeployment? __state)
+        {
+            if (__state == null) return;
+
+            // Native class changes redistribute the physical pool. Put back the
+            // exact troops from locked formations, even if their counts matched.
+            foreach (var pair in __state.Members)
+                if (pair.Key.IsActive() && pair.Key.Formation != pair.Value)
+                    pair.Key.Formation = pair.Value;
+
+            var sliders = __state.Locks.Keys.Append(formationClassItem).ToArray();
+            var counts = sliders.Select(slider => slider.BelongedFormationItem.Formation
+                .GetCountOfUnitsBelongingToPhysicalClass(newFormationClass, true)).ToArray();
+            int total = counts.Sum();
+            for (int i = 0; i < sliders.Length; i++)
+            {
+                var slider = sliders[i];
+                slider.SetWeightAdjustmentLock(true);
+                slider.Weight = total == 0 ? 0 : (int)Math.Round(counts[i] * 100.0 / total);
+                bool locked = __state.Locks.TryGetValue(slider, out bool wasLocked) && wasLocked;
+                slider.IsLocked = locked;
+                slider.SetWeightAdjustmentLock(locked);
+            }
+            foreach (var item in __instance.FormationsFirstHalf.Concat(__instance.FormationsSecondHalf))
+                item.OnSizeChanged();
+        }
+    }
+
+    [HarmonyPatch(typeof(OrderOfBattleVM), "ExecuteAutoDeploy")]
+    internal static class OobResetFormationPatch
+    {
+        private static void Postfix(OrderOfBattleVM __instance)
+        {
+            var mission = Mission.Current;
+            if (!__instance.IsPlayerGeneral || mission?.Mode != MissionMode.Deployment || !MissionGuards.HasFullPlayerCommand(mission) ||
+                Settings.Instance?.ModEnabled != true || ProfileManager.Battle?.Configuration.HasPlacementRules != true)
+                return;
+
+            try { OobProfileSession.ApplyInitial(__instance); }
+            catch (Exception ex) { ProfileManager.ReportError(L.Text("{=fm_error_initial_profile}Could not apply the initial profile."), details: ex.Message); }
+        }
+    }
+
     [HarmonyPatch(typeof(OrderOfBattleVM), "ExecuteBeginMission")]
     internal static class OobProfileFinalizePatch
     {

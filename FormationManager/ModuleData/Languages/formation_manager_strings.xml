@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base type="string">
+  <tags>
+    <tag language="English" />
+  </tags>
+  <strings>
+    <string id="fm_dialog_apply" text="Apply" />
+    <string id="fm_dialog_apply_named" text="Apply “{NAME}”" />
+    <string id="fm_dialog_apply_to_battle" text="Apply to battle" />
+    <string id="fm_dialog_applying_blank_clears_profile_assignments_and_splits" text="Applying Blank clears profile assignments and splits for this battle." />
+    <string id="fm_dialog_applying_this_profile_replaces_the_assignments_and" text="Applying this profile replaces the assignments and splits for this battle." />
+    <string id="fm_dialog_back" text="Back" />
+    <string id="fm_dialog_cannot_load" text="Cannot load" />
+    <string id="fm_dialog_changes_message" text="Changes since loading “{NAME}” are shown below, including unapplied editor drafts." />
+    <string id="fm_dialog_choose_a_name_between_1_and_100" text="Choose a name between 1 and 100 characters." />
+    <string id="fm_dialog_choose_a_profile_name_editor_drafts_will" text="Choose a profile name. Editor drafts will be included and applied to your party." />
+    <string id="fm_dialog_close" text="Close" />
+    <string id="fm_dialog_continue" text="Continue" />
+    <string id="fm_dialog_current_assignments_and_splits" text="Current assignments and splits" />
+    <string id="fm_dialog_current_campaign" text="Current campaign" />
+    <string id="fm_dialog_default_placement" text="Default placement" />
+    <string id="fm_dialog_delete" text="Delete" />
+    <string id="fm_dialog_delete_title" text="Delete “{NAME}”?" />
+    <string id="fm_dialog_discard_and_load" text="Discard and load" />
+    <string id="fm_dialog_formation_profile" text="Formation profile" />
+    <string id="fm_dialog_formation_profiles" text="Formation profiles" />
+    <string id="fm_dialog_import_message" text="“{NAME}” was added as a new profile. Review it before applying it to your party." />
+    <string id="fm_dialog_install_wide_formation_rules_mcm" text="Install-wide formation rules (MCM)" />
+    <string id="fm_dialog_load_named" text="Load “{NAME}”" />
+    <string id="fm_dialog_load_profile" text="Load profile" />
+    <string id="fm_dialog_loading_blank_clears_your_current_profile_assignments" text="Loading Blank clears your current profile assignments, splits, and drafts." />
+    <string id="fm_dialog_loading_this_profile_replaces_your_current_profile" text="Loading this profile replaces your current profile assignments and splits." />
+    <string id="fm_dialog_no_changes_to_save" text="No changes to save." />
+    <string id="fm_dialog_no_saved_assignments_or_splits" text="No saved assignments or splits" />
+    <string id="fm_dialog_one_troop" text="{COUNT} troop" />
+    <string id="fm_dialog_overview" text="Overview" />
+    <string id="fm_dialog_overwrite" text="Overwrite" />
+    <string id="fm_dialog_overwrite_shared_profile" text="Overwrite shared profile?" />
+    <string id="fm_dialog_profile_imported" text="Profile imported" />
+    <string id="fm_dialog_replace_manual_deployment_changes" text="Replace manual deployment changes?" />
+    <string id="fm_dialog_replace_unsaved_configuration" text="Replace unsaved configuration?" />
+    <string id="fm_dialog_review" text="Review" />
+    <string id="fm_dialog_review_this_campaign_s_committed_assignments_alongside" text="Review this campaign’s committed assignments alongside the install-wide formation rules." />
+    <string id="fm_dialog_rules_not_applied" text="Rules not applied" />
+    <string id="fm_dialog_save" text="Save" />
+    <string id="fm_dialog_save_and_load" text="Save and load" />
+    <string id="fm_dialog_save_as" text="Save as" />
+    <string id="fm_dialog_save_formation_profile" text="Save formation profile" />
+    <string id="fm_dialog_save_your_troop_assignments_and_splits_before" text="Save your troop assignments and splits before loading another profile, or discard the changes." />
+    <string id="fm_dialog_saved_assignments_and_splits" text="Saved assignments and splits" />
+    <string id="fm_dialog_select_a_profile_then_choose_review_to" text="Select a profile, then choose Review to see what it will apply." />
+    <string id="fm_dialog_send_the_code_to_another_player_they" text="Send the code to another player. They can copy it and choose Profiles → Import code." />
+    <string id="fm_dialog_share_code_copied" text="Share code copied" />
+    <string id="fm_dialog_this_action_could_not_be_completed_check" text="This action could not be completed. Check the Formation Manager log for details." />
+    <string id="fm_dialog_this_profile_cannot_be_loaded_review_the" text="This profile cannot be loaded. Review the problems below." />
+    <string id="fm_dialog_this_profile_replaces_the_current_troop_distribution" text="This profile replaces the current troop distribution for this battle. Formation placement is preserved where possible; Undo restores the previous deployment." />
+    <string id="fm_dialog_this_removes_the_saved_profile_from_the" text="This removes the saved profile from the library. Campaigns using it keep their current assignments and drafts." />
+    <string id="fm_dialog_troop_count" text="{COUNT} troops" />
+    <string id="fm_dialog_unavailable_troops" text="Unavailable troops" />
+    <string id="fm_dialog_update_message" text="Update “{NAME}” for every campaign using it? Campaigns without unsaved changes will use the update automatically. Campaigns with unsaved changes keep their current settings." />
+    <string id="fm_dialog_your_profile_was_saved_but_the_save" text="Your profile was saved, but the save-warning preference could not be saved." />
+    <string id="fm_diff_change" text="{LABEL}: {OLD} → {NEW}" />
+    <string id="fm_diff_default" text="default" />
+    <string id="fm_diff_even" text="even split {FORMATIONS}" />
+    <string id="fm_diff_formations" text="formations {FORMATIONS}" />
+    <string id="fm_diff_result" text="{LABEL}: {NEW}" />
+    <string id="fm_diff_role" text="Role {ROLE}" />
+    <string id="fm_diff_role_defaults" text="role/default rules" />
+    <string id="fm_diff_targets_weights" text="targets {TARGETS}; weights {WEIGHTS}" />
+    <string id="fm_diff_troop" text="Troop {ID}" />
+    <string id="fm_error_formation_edits_could_not_be_written_to" text="Formation edits could not be written to disk. They remain available in this session; do not exit until saving succeeds." />
+    <string id="fm_error_formation_manager_could_not_link_the_new" text="Formation Manager could not link the new save slot to this campaign's profile settings." />
+    <string id="fm_error_formation_profiles_could_not_be_opened_your" text="Formation profiles could not be opened. Your stored profiles have not been replaced." />
+    <string id="fm_error_initial_profile" text="Could not apply the initial profile." />
+    <string id="fm_error_legacy_import" text="Some legacy profiles could not be imported." />
+    <string id="fm_error_see_log" text="{MESSAGE} See the Formation Manager log for details." />
+    <string id="fm_error_the_previous_deployment_could_not_be_fully" text="The previous deployment could not be fully restored. Check troop placement before starting the battle." />
+    <string id="fm_error_the_shared_profile_could_not_be_updated" text="The shared profile could not be updated. This campaign is still using its previous settings." />
+    <string id="fm_invalid_formation" text="Invalid formation" />
+    <string id="fm_invalid_value" text="Invalid value" />
+    <string id="fm_label_back" text="Back" />
+    <string id="fm_label_campaign_profile" text="Campaign profile" />
+    <string id="fm_label_clear" text="Clear" />
+    <string id="fm_label_copy_share_code" text="Copy share code" />
+    <string id="fm_label_crossbowman" text="Crossbowman" />
+    <string id="fm_label_delete_profile" text="Delete profile" />
+    <string id="fm_label_don_t_show_this_save_warning_again" text="Don't show this save warning again" />
+    <string id="fm_label_foot_archer" text="Foot archer" />
+    <string id="fm_label_foot_skirmisher" text="Foot skirmisher" />
+    <string id="fm_label_horse_archer" text="Horse archer" />
+    <string id="fm_label_import_code" text="Import code" />
+    <string id="fm_label_lancer" text="Lancer" />
+    <string id="fm_label_light_infantry" text="Light infantry" />
+    <string id="fm_label_melee_cavalry" text="Melee cavalry" />
+    <string id="fm_label_mode" text="Mode" />
+    <string id="fm_label_mounted_skirmisher" text="Mounted skirmisher" />
+    <string id="fm_label_pike_infantry" text="Pike infantry" />
+    <string id="fm_label_profiles" text="Profiles" />
+    <string id="fm_label_restore" text="Restore" />
+    <string id="fm_label_role_formation_plans" text="Role formation plans" />
+    <string id="fm_label_save" text="Save" />
+    <string id="fm_label_save_as" text="Save as" />
+    <string id="fm_label_save_profile" text="Save profile" />
+    <string id="fm_label_shield_infantry" text="Shield infantry" />
+    <string id="fm_label_shock_infantry" text="Shock infantry" />
+    <string id="fm_label_spear_infantry" text="Spear infantry" />
+    <string id="fm_label_toggle_formations_to_split_evenly" text="Toggle formations to split evenly" />
+    <string id="fm_label_undo" text="Undo" />
+    <string id="fm_label_view_current_campaign" text="View current campaign" />
+    <string id="fm_label_weight_share_of_surplus_troops" text="Weight (share of surplus troops)" />
+    <string id="fm_mcm_archer_formation" text="Foot Ranged Formation" />
+    <string id="fm_mcm_archer_formation_hint" text="Default deployment slot for foot ranged troops when role-based deployment defaults are off. Also used for dismounted horse archers when role-based mount changes are off." />
+    <string id="fm_mcm_autosave_advanced_formation_plans" text="Apply Troop and Role Plan Edits Automatically" />
+    <string id="fm_mcm_autosave_advanced_formation_plans_hint" text="Apply role and advanced troop plan edits immediately, including Clear and restoring an inactive plan. When off, use the editor’s Save button to apply the draft." />
+    <string id="fm_mcm_backline_formation" text="Foot Backline Formation" />
+    <string id="fm_mcm_backline_formation_hint" text="Destination for eligible ranged troops on foot who run out of ammo, including dismounted horse archers." />
+    <string id="fm_mcm_campaign_preset" text="Formation rules from campaign {NAME}" />
+    <string id="fm_mcm_cavalry_formation" text="Cavalry Formation" />
+    <string id="fm_mcm_cavalry_formation_hint" text="Default deployment slot for melee cavalry when role-based deployment defaults are off. Also used as the fallback for remounting melee cavalry when role-based mount changes are off." />
+    <string id="fm_mcm_crossbowman_formation" text="Crossbowman Formation" />
+    <string id="fm_mcm_crossbowman_formation_hint" text="Default slot for crossbow-using foot archers." />
+    <string id="fm_mcm_foot_archer_formation" text="Foot Archer Formation" />
+    <string id="fm_mcm_foot_archer_formation_hint" text="Default slot for bow-using foot archers." />
+    <string id="fm_mcm_group_basic_formation_defaults" text="Basic Formation Defaults" />
+    <string id="fm_mcm_group_deployment" text="Deployment" />
+    <string id="fm_mcm_group_foot_ranged" text="Foot Ranged" />
+    <string id="fm_mcm_group_formation_plan_editor" text="Formation Plan Editor" />
+    <string id="fm_mcm_group_general" text="General" />
+    <string id="fm_mcm_group_infantry" text="Infantry" />
+    <string id="fm_mcm_group_mid_battle_reassignment" text="Mid-Battle Reassignment" />
+    <string id="fm_mcm_group_mount_changes" text="Mount Changes" />
+    <string id="fm_mcm_group_mounted" text="Mounted" />
+    <string id="fm_mcm_group_out_of_ammo" text="Out of Ammo" />
+    <string id="fm_mcm_group_profiles" text="Profiles" />
+    <string id="fm_mcm_group_role_defaults" text="Role Defaults" />
+    <string id="fm_mcm_horse_archer_remount_formation" text="Horse Archer Formation" />
+    <string id="fm_mcm_horse_archer_remount_formation_hint" text="Basic deployment slot for horse archers. Also the fallback on remount when role defaults for mount changes are off. Saved placements can take priority." />
+    <string id="fm_mcm_horse_archer_role_formation" text="Horse Archer Formation" />
+    <string id="fm_mcm_horse_archer_role_formation_hint" text="Default slot for mounted bow troops. When role-based deployment defaults are off, the Horse Archer slot under Basic Formation Defaults applies." />
+    <string id="fm_mcm_infantry_formation" text="Infantry Formation" />
+    <string id="fm_mcm_infantry_formation_hint" text="Default deployment slot for infantry when role-based deployment defaults are off. Also used for dismounted melee cavalry when role-based mount changes are off." />
+    <string id="fm_mcm_lancer_formation" text="Lancer Formation" />
+    <string id="fm_mcm_lancer_formation_hint" text="Default slot for mounted melee troops with a couchable lance." />
+    <string id="fm_mcm_light_infantry_formation" text="Light Infantry Formation" />
+    <string id="fm_mcm_light_infantry_formation_hint" text="Default slot for unshielded, non-specialist foot melee troops." />
+    <string id="fm_mcm_lock_managed_oob_sliders" text="Lock Order of Battle Weight Sliders" />
+    <string id="fm_mcm_lock_managed_oob_sliders_hint" text="Lock the weight sliders for formations managed by Formation Manager. Turn this off to adjust those weights manually in Order of Battle." />
+    <string id="fm_mcm_melee_cavalry_role_formation" text="Melee Cavalry Formation" />
+    <string id="fm_mcm_melee_cavalry_role_formation_hint" text="Default slot for mounted melee troops." />
+    <string id="fm_mcm_mod_enabled" text="Enable Formation Manager" />
+    <string id="fm_mcm_mod_enabled_hint" text="Apply Formation Manager in supported field battles when you have full army command. Followers and sergeants use Bannerlord’s formation rules." />
+    <string id="fm_mcm_mount_change_reassignment_enabled" text="Reassign Troops When Mounts Change" />
+    <string id="fm_mcm_mount_change_reassignment_enabled_hint" text="Automatically move eligible troops after they mount or dismount. This stops for the rest of the battle if your character goes down. A player-issued Dismount order keeps troops in their formation while it is active. Switch to Basic Formation Defaults with the setting below." />
+    <string id="fm_mcm_mounted_backline_formation" text="Mounted Backline Formation" />
+    <string id="fm_mcm_mounted_backline_formation_hint" text="Destination for eligible ranged troops who run out of ammo while mounted." />
+    <string id="fm_mcm_mounted_crossbowman_formation" text="Mounted Crossbowman Formation" />
+    <string id="fm_mcm_mounted_crossbowman_formation_hint" text="Default slot for mounted crossbow troops." />
+    <string id="fm_mcm_mounted_skirmisher_formation" text="Mounted Skirmisher Formation" />
+    <string id="fm_mcm_mounted_skirmisher_formation_hint" text="Default slot for mounted troops equipped with throwing weapons." />
+    <string id="fm_mcm_mounted_slinger_formation" text="Mounted Slinger Formation" />
+    <string id="fm_mcm_mounted_slinger_formation_hint" text="Default slot for mounted sling troops." />
+    <string id="fm_mcm_out_of_ammo_reassignment_enabled" text="Send Out-of-Ammo Troops to the Backline" />
+    <string id="fm_mcm_out_of_ammo_reassignment_enabled_hint" text="Move troops in Bannerlord’s Ranged and Horse Archer classes when they have no usable bow, crossbow, or sling ammo. Running out of throwing weapons by itself does not trigger this. Automatic moves stop for the battle if your character goes down." />
+    <string id="fm_mcm_pike_infantry_formation" text="Pike Infantry Formation" />
+    <string id="fm_mcm_pike_infantry_formation_hint" text="Default slot for anti-cavalry pike infantry." />
+    <string id="fm_mcm_prefer_lowest_tier_banner_bearers" text="Prefer Lowest-Tier Banner Bearers" />
+    <string id="fm_mcm_prefer_lowest_tier_banner_bearers_hint" text="During deployment, prefer the lowest-tier eligible soldier in each formation when choosing its banner bearer." />
+    <string id="fm_mcm_prioritize_weights_in_small_stacks" text="Split Proportionally When Troops Are Scarce" />
+    <string id="fm_mcm_prioritize_weights_in_small_stacks_hint" text="If there are too few troops for the targets, or the plan only uses weights, split proportionally right away. For example, two troops on a 4:1 split both go to the heavier formation. When off, give each active formation one troop in slot order first." />
+    <string id="fm_mcm_profile_preset" text="Formation rules from {NAME}" />
+    <string id="fm_mcm_shield_infantry_formation" text="Shield Infantry Formation" />
+    <string id="fm_mcm_shield_infantry_formation_hint" text="Default slot for shield-bearing infantry whose equipment does not qualify for a more specific role." />
+    <string id="fm_mcm_shock_infantry_formation" text="Shock Infantry Formation" />
+    <string id="fm_mcm_shock_infantry_formation_hint" text="Default slot for two-handed and offensive-polearm infantry." />
+    <string id="fm_mcm_show_advanced_formation_editor" text="Use Saved Advanced Troop Plans" />
+    <string id="fm_mcm_show_advanced_formation_editor_hint" text="Show the Target and Weight editor and use saved advanced troop plans. Turning this off suspends those plans until you enable it again." />
+    <string id="fm_mcm_show_profile_save_warnings" text="Warn Before Overwriting Shared Profiles" />
+    <string id="fm_mcm_show_profile_save_warnings_hint" text="Confirm before overwriting a shared profile with changes. The prompt about discarding unsaved campaign edits remains enabled." />
+    <string id="fm_mcm_skirmisher_formation" text="Foot Skirmisher Formation" />
+    <string id="fm_mcm_skirmisher_formation_hint" text="Default slot for infantry whose javelin loadout qualifies them as foot skirmishers." />
+    <string id="fm_mcm_slinger_formation" text="Slinger Formation" />
+    <string id="fm_mcm_slinger_formation_hint" text="Default slot for troops using slings on foot." />
+    <string id="fm_mcm_spear_infantry_formation" text="Spear Infantry Formation" />
+    <string id="fm_mcm_spear_infantry_formation_hint" text="Default slot for foot troops carrying a shield and a melee spear." />
+    <string id="fm_mcm_title" text="Stop Shuffling, You Fools - Formation Manager" />
+    <string id="fm_mcm_use_party_manager_role_defaults" text="Use Role-Based Formation Defaults" />
+    <string id="fm_mcm_use_party_manager_role_defaults_hint" text="Use the troop role slots below as deployment fallbacks. Switch this off to use Basic Formation Defaults. Saved Party assignments, splits, and role plans still apply." />
+    <string id="fm_mcm_use_spawned_equipment_classification" text="Classify Each Soldier by Battle Equipment" />
+    <string id="fm_mcm_use_spawned_equipment_classification_hint" text="Use each soldier’s actual battle loadout for deployment role defaults and role splits. Turn this off to use one role per troop type. Role-based mount changes always check the soldier’s equipment." />
+    <string id="fm_mcm_use_troop_role_defaults_for_mount_changes" text="Use Role Defaults for Mount Changes" />
+    <string id="fm_mcm_use_troop_role_defaults_for_mount_changes_hint" text="Classify the soldier again using their equipment and current mount state. For example, a horse archer on foot can use the Foot Archer slot. Turn this off to use Basic Formation Defaults. Saved placements can take priority on remount." />
+    <string id="fm_oob_caption" text="This battle: {PROFILE}" />
+    <string id="fm_oob_full_command" text="Profiles require full army command" />
+    <string id="fm_party_active_profile" text="Active profile: {PROFILE}" />
+    <string id="fm_party_add_a_second_formation_to_split_this" text="Add a second formation to split this troop type evenly. Click to cycle formations; right-click to remove the second assignment." />
+    <string id="fm_party_add_formation" text="+ Add formation" />
+    <string id="fm_party_advanced_formation_plan" text="Advanced formation plan" />
+    <string id="fm_party_advanced_plan_draft" text="Advanced plan draft" />
+    <string id="fm_party_assigned" text="Assigned {VALUE}" />
+    <string id="fm_party_clear_pending_plan_active" text="Clear pending · plan active" />
+    <string id="fm_party_default" text="Default" />
+    <string id="fm_party_empty_advanced_draft" text="Empty advanced draft" />
+    <string id="fm_party_formation" text="Formation {VALUE} — click its numeral again to remove" />
+    <string id="fm_party_formation_manager_advanced_formation_allocation_expand_this" text="[Formation Manager] Advanced formation allocation: expand this troop row to edit it or clear it." />
+    <string id="fm_party_formation_manager_draft_edits_are_kept_for" text="[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Apply Troop and Role Plan Edits Automatically' to apply each edit immediately." />
+    <string id="fm_party_formation_split_preview" text="Formation split preview" />
+    <string id="fm_party_i_viii_assigned_formation_use_role_or" text="I–VIII: assigned formation. —: use role or default rules. A: advanced plan; expand the troop row to edit it. Click to cycle a simple assignment; right-click to clear it." />
+    <string id="fm_party_inactive_formation_plan" text="Inactive formation plan" />
+    <string id="fm_party_no_advanced_plan" text="No advanced plan" />
+    <string id="fm_party_r_role_formation_rules_expand_this_row" text="R: role formation rules. Expand this row to edit equipment-role assignments." />
+    <string id="fm_party_select_an_active_formation_or_click_add" text="Select an active formation, or click + Add formation" />
+    <string id="fm_party_split" text="Split" />
+    <string id="fm_party_target" text="Target {VALUE}" />
+    <string id="fm_party_target_selected" text="Target: {VALUE}" />
+    <string id="fm_party_weight" text="Weight {VALUE}" />
+    <string id="fm_party_weight_selected" text="Weight: {VALUE}" />
+    <string id="fm_profile_blank" text="Blank" />
+    <string id="fm_profile_edited" text="{NAME} *" />
+    <string id="fm_profile_imported_legacy" text="Imported from older per-character settings. The original campaign is unknown." />
+    <string id="fm_profile_summary" text="{PLANS} troop plans · {ROLES} role rules" />
+    <string id="fm_profile_summary_rules" text="{PLANS} troop plans · {ROLES} role rules · {SETTINGS} changed settings" />
+    <string id="fm_profile_unnamed" text="Unnamed profile" />
+    <string id="fm_profile_update_available" text="{NAME} · Updated profile available" />
+    <string id="fm_profiles_unavailable" text="Profiles unavailable" />
+    <string id="fm_report_advanced_plans_are_disabled_saved" text="Advanced plans are disabled. Saved advanced plans will not be applied." />
+    <string id="fm_report_advanced_troop_plan" text="Advanced troop plan" />
+    <string id="fm_report_choose_formation" text="{TROOP}: choose a formation from I to VIII." />
+    <string id="fm_report_choose_role_formation" text="{ROLE}: choose formations from I to VIII." />
+    <string id="fm_report_custom_native_class_placement" text="Custom native-class placement" />
+    <string id="fm_report_custom_weapon_and_role_defaults" text="Custom weapon and role defaults are disabled for deployment. Troop assignments and role plans still apply." />
+    <string id="fm_report_explicit_troop_assignment" text="Explicit troop assignment" />
+    <string id="fm_report_invalid_plan" text="{TROOP}: the advanced plan has invalid or missing formation targets or weights." />
+    <string id="fm_report_invalid_role_formation" text="{ROLE}: a saved formation is outside I to VIII." />
+    <string id="fm_report_invalid_setting" text="Invalid value for {SETTING}" />
+    <string id="fm_report_role" text="{ROLE} rule" />
+    <string id="fm_report_unavailable_role" text="Unavailable role: {ROLE}" />
+    <string id="fm_report_unavailable_setting" text="Unavailable rule setting: {SETTING}" />
+    <string id="fm_report_unavailable_troop" text="Troop no longer available: {TROOP}. Its saved assignment is kept." />
+    <string id="fm_report_weapon_role" text="{ROLE} weapon/role setting" />
+    <string id="fm_report_will_use_default_placement" text="Will use default placement" />
+    <string id="fm_role_mounted_crossbowman" text="Mounted crossbowman" />
+    <string id="fm_role_mounted_slinger" text="Mounted slinger" />
+    <string id="fm_role_slinger" text="Slinger" />
+    <string id="fm_rule_troop_role_defaults" text="Troop role defaults" />
+    <string id="fm_share_copy_a_formation_manager_share_code_first" text="Copy a Formation Manager share code first." />
+    <string id="fm_share_the_share_code_contains_formation_targets_or" text="The share code contains formation targets or weights outside the supported range." />
+    <string id="fm_share_the_share_code_contains_invalid_formation_assignments" text="The share code contains invalid formation assignments." />
+    <string id="fm_share_the_share_code_does_not_contain_a" text="The share code does not contain a valid profile name and configuration." />
+    <string id="fm_share_the_share_code_is_incomplete_or_invalid" text="The share code is incomplete or invalid." />
+    <string id="fm_share_the_shared_profile_exceeds_the_size_limit" text="The shared profile exceeds the size limit." />
+    <string id="fm_share_this_profile_is_too_large_to_share" text="This profile is too large to share as a code." />
+    <string id="fm_value_off" text="Off" />
+    <string id="fm_value_on" text="On" />
+  </strings>
+</base>

@@ -250,11 +250,11 @@ namespace FormationManager.Patches
             if (agent == null)
                 return DeploymentFormationClass.Unset;
 
-            var settings = Settings.Instance;
-            if (settings == null || !settings.UseSpawnedEquipmentClassification)
-                return MapToDeploymentClass(agent.Character?.DefaultFormationClass ?? FormationClass.Infantry);
-
-            return TroopRoleCatalog.GetDeploymentClass(OobProfileSession.RoleOf(agent));
+            // Native OOB counters and sliders use the agent's physical class.
+            // For example, Bannerlord counts foot slingers in its ranged pool.
+            if (agent.HasMount)
+                return agent.IsRangedCached ? DeploymentFormationClass.HorseArcher : DeploymentFormationClass.Cavalry;
+            return agent.IsRangedCached ? DeploymentFormationClass.Ranged : DeploymentFormationClass.Infantry;
         }
     }
 
@@ -344,7 +344,7 @@ namespace FormationManager.Patches
                 if (context.Configuration.HasPlacementRules) OobProfileSession.ApplyInitial(__instance);
                 else OobProfileSession.RecordBaseline();
             }
-            catch (Exception ex) { ProfileManager.ReportError("Could not apply initial profile: " + ex.Message); }
+            catch (Exception ex) { ProfileManager.ReportError(L.Text("{=fm_error_initial_profile}Could not apply the initial profile."), details: ex.Message); }
             finally { OrderOfBattleDefaultSession.Complete(); }
         }
 

@@ -18,7 +18,11 @@ namespace FormationManager.UI
     {
         public PartyProfileMixin(PartyVM vm) : base(vm) => ProfileManager.ActivateCampaign();
 
-        public override void OnFinalize() => ProfileManager.FlushWorking();
+        public override void OnFinalize()
+        {
+            PartyCharacterVMMixin.FlushPendingSliderEdit();
+            ProfileManager.FlushWorking();
+        }
     }
 
     // The campaign uses a derived Order of Battle view model.
@@ -33,16 +37,18 @@ namespace FormationManager.UI
             FormationProfileDialog.OpenChanged += OnDialogChanged;
             ProfileManager.Changed += Refresh;
         }
+        [DataSourceProperty] public string ProfilesLabel => L.Text("{=fm_label_profiles}Profiles");
+        [DataSourceProperty] public string UndoLabel => L.Text("{=fm_label_undo}Undo");
         [DataSourceProperty] public ProfileDialogVM FormationProfileDialog { get; }
         [DataSourceProperty] public string FormationProfileCaption => !MissionGuards.HasFullPlayerCommand(Mission.Current)
-            ? "Profiles require full army command" : "This battle: " + (ProfileManager.Battle?.Name ?? ProfileManager.CampaignState?.LoadedName ?? "Blank");
+            ? L.Text("{=fm_oob_full_command}Profiles require full army command") : L.Text("{=fm_oob_caption}This battle: {PROFILE}", ("PROFILE", ProfileManager.Battle?.Name ?? ProfileManager.WorkingProfileName));
         [DataSourceProperty] public bool AreFormationProfilesAvailable => ProfileManager.HasCampaign && Settings.Instance?.ModEnabled == true && Mission.Current?.Mode == MissionMode.Deployment && MissionGuards.HasFullPlayerCommand(Mission.Current);
         [DataSourceProperty] public bool CanUndoFormationProfile => AreFormationProfilesAvailable && OobProfileSession.CanUndo;
         [DataSourceMethod] public void ExecuteFormationProfiles() => FormationProfileDialog.OpenLibrary();
         [DataSourceMethod] public void ExecuteUndoFormationProfile()
         {
             try { if (ViewModel != null) OobProfileSession.Undo(ViewModel); Refresh(); }
-            catch (Exception ex) { ProfileManager.ReportError("The previous deployment could not be fully restored. Check troop placement before starting the battle.", ex); }
+            catch (Exception ex) { ProfileManager.ReportError(L.Text("{=fm_error_the_previous_deployment_could_not_be_fully}The previous deployment could not be fully restored. Check troop placement before starting the battle."), ex); }
         }
         private void OnDialogChanged(bool open)
         {

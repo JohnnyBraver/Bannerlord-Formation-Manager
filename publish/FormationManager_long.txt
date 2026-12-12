@@ -15,4 +15,4 @@
 [color=#D4D4D8]- Harmony
 - UIExtenderEx
 - MCM (Mod Configuration Menu)
-- Troop Classifier v0.3.0 with Lancer support[/color]
+- Troop Classifier v0.4.0 with Slinger, Mounted Slinger, Mounted Crossbowman, and Lancer support[/color]

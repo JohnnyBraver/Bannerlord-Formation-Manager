@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Module>
+  <Name value="Formation Manager - French Translation" />
+  <Id value="FormationManager.French" />
+  <Version value="v1.0.0" />
+  <SingleplayerModule value="true" />
+  <DependedModules>
+    <DependedModule Id="FormationManager" Optional="false" />
+  </DependedModules>
+</Module>

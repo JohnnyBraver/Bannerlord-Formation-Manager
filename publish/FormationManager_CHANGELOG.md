@@ -1,5 +1,24 @@
 # Changelog - Formation Manager
 
+## [v0.7.0] - 2026-12-12
+
+### Added
+
+- Bannerlord localization support for Party, Order of Battle, profile dialogs, and Mod Options. Translators can use the included English strings to build independent language packs that depend on Formation Manager.
+- Supports Troop Classifier v0.4.0. Slinger, Mounted Crossbowman, and Mounted Slinger have their own Mod Options formation defaults and Party role plans.
+
+### Changed
+
+- The hero's Party panel shows the active campaign profile and its actions in a dedicated section above role formation plans.
+- Party profile and formation editors use matching action buttons and consistent Roman numeral formation selectors.
+
+### Fixed
+
+- Order of Battle shows **Unnamed profile** when a campaign has applied formation edits without a named library profile.
+- Order of Battle uses Bannerlord's physical classes for formation cards and counts, including sling-equipped troops.
+- Opening an empty formation card preserves the troops in locked formations. Reset reapplies the active battle profile.
+- Troop allocation sliders update the selected troop's preview as you drag and defer profile updates until slider input pauses, reducing stutter.
+
 ## [v0.6.1] - 2026-12-11
 
 ### Added

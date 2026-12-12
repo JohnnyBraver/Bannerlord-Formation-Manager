@@ -24,18 +24,21 @@ namespace FormationManager.UI
     {
         private static readonly string[] Labels = { "—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII" };
         [DataSourceProperty] public TaleWorlds.Core.ViewModelCollection.Information.HintViewModel FormationBadgeHint { get; } =
-            new(new TaleWorlds.Localization.TextObject("I–VIII: assigned formation. —: use role or default rules. A: advanced plan; expand the troop row to edit it. Click to cycle a simple assignment; right-click to clear it."));
+            new(new TaleWorlds.Localization.TextObject("{=fm_party_i_viii_assigned_formation_use_role_or}I–VIII: assigned formation. —: use role or default rules. A: advanced plan; expand the troop row to edit it. Click to cycle a simple assignment; right-click to clear it."));
         [DataSourceProperty] public TaleWorlds.Core.ViewModelCollection.Information.HintViewModel SecondaryFormationBadgeHint { get; } =
-            new(new TaleWorlds.Localization.TextObject("Add a second formation to split this troop type evenly. Click to cycle formations; right-click to remove the second assignment."));
+            new(new TaleWorlds.Localization.TextObject("{=fm_party_add_a_second_formation_to_split_this}Add a second formation to split this troop type evenly. Click to cycle formations; right-click to remove the second assignment."));
         [DataSourceProperty] public TaleWorlds.Core.ViewModelCollection.Information.HintViewModel RoleBadgeHint { get; } =
-            new(new TaleWorlds.Localization.TextObject("R: role formation rules. Expand this row to edit equipment-role assignments."));
+            new(new TaleWorlds.Localization.TextObject("{=fm_party_r_role_formation_rules_expand_this_row}R: role formation rules. Expand this row to edit equipment-role assignments."));
         private static readonly ConditionalWeakTable<PartyCharacterVM, PartyCharacterVMMixin> Instances = new();
         private static readonly List<WeakReference<PartyCharacterVMMixin>> ActiveMixins = new();
         private static WeakReference<PartyCharacterVMMixin>? LastSelectedMixin;
         private static bool _autosaveHintShown;
+        private static PartyCharacterVMMixin? _pendingSliderEdit;
+        private static int _lastSliderEditTick;
         private readonly string[] _targetTexts = new string[8];
         private readonly string[] _assignedTexts = new string[8];
         private readonly string[] _weightTexts = new string[8];
+        private readonly (int Target, int Assigned, int Weight)[] _displayedAllocations = new (int, int, int)[8];
         private readonly bool[] _editorFormationActive = new bool[8];
         private readonly AdvancedFormationPlanDraft _draft = new();
         private readonly Dictionary<TroopRole, int[]> _rolePlanDraft = new();
@@ -50,13 +53,17 @@ namespace FormationManager.UI
 
         [DataSourceProperty] public bool IsHeroProfileToolbarVisible => IsPlayerHeroRow &&
             ViewModel?.IsSelected == true && ProfileManager.HasCampaign && Settings.Instance?.ModEnabled == true;
-        [DataSourceProperty] public string FormationProfileCaption => ProfileManager.Caption;
+        [DataSourceProperty] public string CampaignProfileLabel => L.Text("{=fm_label_campaign_profile}Campaign profile");
+        [DataSourceProperty] public string FormationProfileCaption
+            => L.Text("{=fm_party_active_profile}Active profile: {PROFILE}", ("PROFILE", ProfileManager.Caption));
         [DataSourceProperty] public TaleWorlds.Core.ViewModelCollection.Information.HintViewModel FormationProfileHint =>
-            new(new TaleWorlds.Localization.TextObject(ProfileManager.Caption));
+            new(new TaleWorlds.Localization.TextObject(FormationProfileCaption));
 
         [DataSourceMethod] public void ExecuteFormationProfiles()
         {
-            if (IsHeroProfileToolbarVisible) (_profileDialog ??= new ProfileDialogVM()).OpenLibrary();
+            if (!IsHeroProfileToolbarVisible) return;
+            FlushPendingSliderEdit();
+            (_profileDialog ??= new ProfileDialogVM()).OpenLibrary();
         }
 
         [DataSourceMethod] public void ExecuteSaveFormationProfile() => OpenProfileSave(false);
@@ -64,7 +71,9 @@ namespace FormationManager.UI
 
         private void OpenProfileSave(bool saveAs)
         {
-            if (IsHeroProfileToolbarVisible) (_profileDialog ??= new ProfileDialogVM()).OpenSave(saveAs);
+            if (!IsHeroProfileToolbarVisible) return;
+            FlushPendingSliderEdit();
+            (_profileDialog ??= new ProfileDialogVM()).OpenSave(saveAs);
         }
 
         private void RefreshHeroProfileToolbar()
@@ -92,6 +101,7 @@ namespace FormationManager.UI
 
         private void OnProfileReplaced()
         {
+            CancelPendingSliderEdit();
             _draft.Reset();
             _selectedCustomFormationIndex = -1;
             RestorePendingRoles();
@@ -243,6 +253,16 @@ namespace FormationManager.UI
         [DataSourceProperty] public bool IsSkirmisherRoleFormation6Selected => IsRoleFormationMarked(TroopRole.Skirmisher, 5);
         [DataSourceProperty] public bool IsSkirmisherRoleFormation7Selected => IsRoleFormationMarked(TroopRole.Skirmisher, 6);
         [DataSourceProperty] public bool IsSkirmisherRoleFormation8Selected => IsRoleFormationMarked(TroopRole.Skirmisher, 7);
+        [DataSourceProperty] public string SlingerRoleSplitLabel => GetRoleSplitLabel(TroopRole.Slinger);
+        [DataSourceProperty] public bool IsSlingerRoleGridVisible => IsRoleGridVisible(TroopRole.Slinger);
+        [DataSourceProperty] public bool IsSlingerRoleFormation1Selected => IsRoleFormationMarked(TroopRole.Slinger, 0);
+        [DataSourceProperty] public bool IsSlingerRoleFormation2Selected => IsRoleFormationMarked(TroopRole.Slinger, 1);
+        [DataSourceProperty] public bool IsSlingerRoleFormation3Selected => IsRoleFormationMarked(TroopRole.Slinger, 2);
+        [DataSourceProperty] public bool IsSlingerRoleFormation4Selected => IsRoleFormationMarked(TroopRole.Slinger, 3);
+        [DataSourceProperty] public bool IsSlingerRoleFormation5Selected => IsRoleFormationMarked(TroopRole.Slinger, 4);
+        [DataSourceProperty] public bool IsSlingerRoleFormation6Selected => IsRoleFormationMarked(TroopRole.Slinger, 5);
+        [DataSourceProperty] public bool IsSlingerRoleFormation7Selected => IsRoleFormationMarked(TroopRole.Slinger, 6);
+        [DataSourceProperty] public bool IsSlingerRoleFormation8Selected => IsRoleFormationMarked(TroopRole.Slinger, 7);
         [DataSourceProperty] public string FootArcherRoleSplitLabel => GetRoleSplitLabel(TroopRole.FootArcher);
         [DataSourceProperty] public bool IsFootArcherRoleGridVisible => IsRoleGridVisible(TroopRole.FootArcher);
         [DataSourceProperty] public bool IsFootArcherRoleFormation1Selected => IsRoleFormationMarked(TroopRole.FootArcher, 0);
@@ -283,6 +303,26 @@ namespace FormationManager.UI
         [DataSourceProperty] public bool IsLancerRoleFormation6Selected => IsRoleFormationMarked(TroopRole.Lancer, 5);
         [DataSourceProperty] public bool IsLancerRoleFormation7Selected => IsRoleFormationMarked(TroopRole.Lancer, 6);
         [DataSourceProperty] public bool IsLancerRoleFormation8Selected => IsRoleFormationMarked(TroopRole.Lancer, 7);
+        [DataSourceProperty] public string MountedCrossbowmanRoleSplitLabel => GetRoleSplitLabel(TroopRole.MountedCrossbowman);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleGridVisible => IsRoleGridVisible(TroopRole.MountedCrossbowman);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleFormation1Selected => IsRoleFormationMarked(TroopRole.MountedCrossbowman, 0);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleFormation2Selected => IsRoleFormationMarked(TroopRole.MountedCrossbowman, 1);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleFormation3Selected => IsRoleFormationMarked(TroopRole.MountedCrossbowman, 2);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleFormation4Selected => IsRoleFormationMarked(TroopRole.MountedCrossbowman, 3);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleFormation5Selected => IsRoleFormationMarked(TroopRole.MountedCrossbowman, 4);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleFormation6Selected => IsRoleFormationMarked(TroopRole.MountedCrossbowman, 5);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleFormation7Selected => IsRoleFormationMarked(TroopRole.MountedCrossbowman, 6);
+        [DataSourceProperty] public bool IsMountedCrossbowmanRoleFormation8Selected => IsRoleFormationMarked(TroopRole.MountedCrossbowman, 7);
+        [DataSourceProperty] public string MountedSlingerRoleSplitLabel => GetRoleSplitLabel(TroopRole.MountedSlinger);
+        [DataSourceProperty] public bool IsMountedSlingerRoleGridVisible => IsRoleGridVisible(TroopRole.MountedSlinger);
+        [DataSourceProperty] public bool IsMountedSlingerRoleFormation1Selected => IsRoleFormationMarked(TroopRole.MountedSlinger, 0);
+        [DataSourceProperty] public bool IsMountedSlingerRoleFormation2Selected => IsRoleFormationMarked(TroopRole.MountedSlinger, 1);
+        [DataSourceProperty] public bool IsMountedSlingerRoleFormation3Selected => IsRoleFormationMarked(TroopRole.MountedSlinger, 2);
+        [DataSourceProperty] public bool IsMountedSlingerRoleFormation4Selected => IsRoleFormationMarked(TroopRole.MountedSlinger, 3);
+        [DataSourceProperty] public bool IsMountedSlingerRoleFormation5Selected => IsRoleFormationMarked(TroopRole.MountedSlinger, 4);
+        [DataSourceProperty] public bool IsMountedSlingerRoleFormation6Selected => IsRoleFormationMarked(TroopRole.MountedSlinger, 5);
+        [DataSourceProperty] public bool IsMountedSlingerRoleFormation7Selected => IsRoleFormationMarked(TroopRole.MountedSlinger, 6);
+        [DataSourceProperty] public bool IsMountedSlingerRoleFormation8Selected => IsRoleFormationMarked(TroopRole.MountedSlinger, 7);
         [DataSourceProperty] public string HorseArcherRoleSplitLabel => GetRoleSplitLabel(TroopRole.HorseArcher);
         [DataSourceProperty] public bool IsHorseArcherRoleGridVisible => IsRoleGridVisible(TroopRole.HorseArcher);
         [DataSourceProperty] public bool IsHorseArcherRoleFormation1Selected => IsRoleFormationMarked(TroopRole.HorseArcher, 0);
@@ -319,14 +359,14 @@ namespace FormationManager.UI
             {
                 bool hasSavedPlan = HasAdvancedFormationPlan;
                 if (_draft.IsClearRequested)
-                    return hasSavedPlan ? "Clear pending · plan active" : "Empty advanced draft";
+                    return hasSavedPlan ? L.Text("{=fm_party_clear_pending_plan_active}Clear pending · plan active") : L.Text("{=fm_party_empty_advanced_draft}Empty advanced draft");
                 if (_draft.IsDirty)
-                    return "Advanced plan draft";
+                    return L.Text("{=fm_party_advanced_plan_draft}Advanced plan draft");
                 if (hasSavedPlan)
-                    return "Advanced formation plan";
+                    return L.Text("{=fm_party_advanced_formation_plan}Advanced formation plan");
                 if (CanRestoreArchivedFormationPlan)
-                    return "Inactive formation plan";
-                return _draft.CanSave(hasSavedPlan: false) ? "Formation split preview" : "No advanced plan";
+                    return L.Text("{=fm_party_inactive_formation_plan}Inactive formation plan");
+                return _draft.CanSave(hasSavedPlan: false) ? L.Text("{=fm_party_formation_split_preview}Formation split preview") : L.Text("{=fm_party_no_advanced_plan}No advanced plan");
             }
         }
         private bool CanRestoreSavedFormationPlan => _draft.CanRestoreSaved(HasAdvancedFormationPlan);
@@ -385,10 +425,35 @@ namespace FormationManager.UI
         [DataSourceProperty] public string Formation8WeightText => _weightTexts[7];
 
         [DataSourceProperty] public string SelectedFormationLabel => _selectedCustomFormationIndex < 0
-            ? "Select an active formation, or click + Add formation"
-            : $"Formation {Labels[_selectedCustomFormationIndex + 1]} — click its numeral again to remove";
-        [DataSourceProperty] public string SelectedFormationTargetText => $"Target: {SelectedFormationTarget}";
-        [DataSourceProperty] public string SelectedFormationWeightText => $"Weight: {SelectedFormationWeight}";
+            ? L.Text("{=fm_party_select_an_active_formation_or_click_add}Select an active formation, or click + Add formation")
+            : L.Text("{=fm_party_formation}Formation {VALUE} — click its numeral again to remove", ("VALUE", Labels[_selectedCustomFormationIndex + 1]));
+        [DataSourceProperty] public string SaveLabel => L.Text("{=fm_label_save}Save");
+        [DataSourceProperty] public string ClearLabel => L.Text("{=fm_label_clear}Clear");
+        [DataSourceProperty] public string RestoreLabel => L.Text("{=fm_label_restore}Restore");
+        [DataSourceProperty] public string WeightShareOfSurplusTroopsLabel => L.Text("{=fm_label_weight_share_of_surplus_troops}Weight (share of surplus troops)");
+        [DataSourceProperty] public string ProfilesLabel => L.Text("{=fm_label_profiles}Profiles");
+        [DataSourceProperty] public string SaveProfileLabel => L.Text("{=fm_label_save_profile}Save profile");
+        [DataSourceProperty] public string SaveAsLabel => L.Text("{=fm_label_save_as}Save as");
+        [DataSourceProperty] public string RoleFormationPlansLabel => L.Text("{=fm_label_role_formation_plans}Role formation plans");
+        [DataSourceProperty] public string ModeLabel => L.Text("{=fm_label_mode}Mode");
+        [DataSourceProperty] public string ToggleFormationsToSplitEvenlyLabel => L.Text("{=fm_label_toggle_formations_to_split_evenly}Toggle formations to split evenly");
+        [DataSourceProperty] public string LightInfantryLabel => L.Text("{=fm_label_light_infantry}Light infantry");
+        [DataSourceProperty] public string ShieldInfantryLabel => L.Text("{=fm_label_shield_infantry}Shield infantry");
+        [DataSourceProperty] public string ShockInfantryLabel => L.Text("{=fm_label_shock_infantry}Shock infantry");
+        [DataSourceProperty] public string SpearInfantryLabel => L.Text("{=fm_label_spear_infantry}Spear infantry");
+        [DataSourceProperty] public string PikeInfantryLabel => L.Text("{=fm_label_pike_infantry}Pike infantry");
+        [DataSourceProperty] public string FootSkirmisherLabel => L.Text("{=fm_label_foot_skirmisher}Foot skirmisher");
+        [DataSourceProperty] public string SlingerLabel => ProfileText.Label(nameof(TroopRole.Slinger));
+        [DataSourceProperty] public string MountedCrossbowmanLabel => ProfileText.Label(nameof(TroopRole.MountedCrossbowman));
+        [DataSourceProperty] public string MountedSlingerLabel => ProfileText.Label(nameof(TroopRole.MountedSlinger));
+        [DataSourceProperty] public string FootArcherLabel => L.Text("{=fm_label_foot_archer}Foot archer");
+        [DataSourceProperty] public string CrossbowmanLabel => L.Text("{=fm_label_crossbowman}Crossbowman");
+        [DataSourceProperty] public string MeleeCavalryLabel => L.Text("{=fm_label_melee_cavalry}Melee cavalry");
+        [DataSourceProperty] public string LancerLabel => L.Text("{=fm_label_lancer}Lancer");
+        [DataSourceProperty] public string MountedSkirmisherLabel => L.Text("{=fm_label_mounted_skirmisher}Mounted skirmisher");
+        [DataSourceProperty] public string HorseArcherLabel => L.Text("{=fm_label_horse_archer}Horse archer");
+        [DataSourceProperty] public string SelectedFormationTargetText => L.Text("{=fm_party_target_selected}Target: {VALUE}", ("VALUE", SelectedFormationTarget));
+        [DataSourceProperty] public string SelectedFormationWeightText => L.Text("{=fm_party_weight_selected}Weight: {VALUE}", ("VALUE", SelectedFormationWeight));
         [DataSourceProperty] public int SelectedFormationTargetMax => GetSelectedTargetMaximum();
 
         [DataSourceProperty]
@@ -430,10 +495,37 @@ namespace FormationManager.UI
         [DataSourceMethod] public void ExecuteCyclePikeInfantryRoleSplit() => CycleRoleSplit(TroopRole.PikeInfantry);
         [DataSourceMethod] public void ExecuteCycleSkirmisherRoleSplit() => CycleRoleSplit(TroopRole.Skirmisher);
         [DataSourceMethod] public void ExecuteCycleSpearInfantryRoleSplit() => CycleRoleSplit(TroopRole.SpearInfantry);
+        [DataSourceMethod] public void ExecuteCycleSlingerRoleSplit() => CycleRoleSplit(TroopRole.Slinger);
+        [DataSourceMethod] public void ExecuteToggleSlingerRoleFormation1() => ToggleRoleFormation(TroopRole.Slinger, 0);
+        [DataSourceMethod] public void ExecuteToggleSlingerRoleFormation2() => ToggleRoleFormation(TroopRole.Slinger, 1);
+        [DataSourceMethod] public void ExecuteToggleSlingerRoleFormation3() => ToggleRoleFormation(TroopRole.Slinger, 2);
+        [DataSourceMethod] public void ExecuteToggleSlingerRoleFormation4() => ToggleRoleFormation(TroopRole.Slinger, 3);
+        [DataSourceMethod] public void ExecuteToggleSlingerRoleFormation5() => ToggleRoleFormation(TroopRole.Slinger, 4);
+        [DataSourceMethod] public void ExecuteToggleSlingerRoleFormation6() => ToggleRoleFormation(TroopRole.Slinger, 5);
+        [DataSourceMethod] public void ExecuteToggleSlingerRoleFormation7() => ToggleRoleFormation(TroopRole.Slinger, 6);
+        [DataSourceMethod] public void ExecuteToggleSlingerRoleFormation8() => ToggleRoleFormation(TroopRole.Slinger, 7);
         [DataSourceMethod] public void ExecuteCycleFootArcherRoleSplit() => CycleRoleSplit(TroopRole.FootArcher);
         [DataSourceMethod] public void ExecuteCycleCrossbowmanRoleSplit() => CycleRoleSplit(TroopRole.Crossbowman);
         [DataSourceMethod] public void ExecuteCycleMeleeCavalryRoleSplit() => CycleRoleSplit(TroopRole.MeleeCavalry);
         [DataSourceMethod] public void ExecuteCycleLancerRoleSplit() => CycleRoleSplit(TroopRole.Lancer);
+        [DataSourceMethod] public void ExecuteCycleMountedCrossbowmanRoleSplit() => CycleRoleSplit(TroopRole.MountedCrossbowman);
+        [DataSourceMethod] public void ExecuteToggleMountedCrossbowmanRoleFormation1() => ToggleRoleFormation(TroopRole.MountedCrossbowman, 0);
+        [DataSourceMethod] public void ExecuteToggleMountedCrossbowmanRoleFormation2() => ToggleRoleFormation(TroopRole.MountedCrossbowman, 1);
+        [DataSourceMethod] public void ExecuteToggleMountedCrossbowmanRoleFormation3() => ToggleRoleFormation(TroopRole.MountedCrossbowman, 2);
+        [DataSourceMethod] public void ExecuteToggleMountedCrossbowmanRoleFormation4() => ToggleRoleFormation(TroopRole.MountedCrossbowman, 3);
+        [DataSourceMethod] public void ExecuteToggleMountedCrossbowmanRoleFormation5() => ToggleRoleFormation(TroopRole.MountedCrossbowman, 4);
+        [DataSourceMethod] public void ExecuteToggleMountedCrossbowmanRoleFormation6() => ToggleRoleFormation(TroopRole.MountedCrossbowman, 5);
+        [DataSourceMethod] public void ExecuteToggleMountedCrossbowmanRoleFormation7() => ToggleRoleFormation(TroopRole.MountedCrossbowman, 6);
+        [DataSourceMethod] public void ExecuteToggleMountedCrossbowmanRoleFormation8() => ToggleRoleFormation(TroopRole.MountedCrossbowman, 7);
+        [DataSourceMethod] public void ExecuteCycleMountedSlingerRoleSplit() => CycleRoleSplit(TroopRole.MountedSlinger);
+        [DataSourceMethod] public void ExecuteToggleMountedSlingerRoleFormation1() => ToggleRoleFormation(TroopRole.MountedSlinger, 0);
+        [DataSourceMethod] public void ExecuteToggleMountedSlingerRoleFormation2() => ToggleRoleFormation(TroopRole.MountedSlinger, 1);
+        [DataSourceMethod] public void ExecuteToggleMountedSlingerRoleFormation3() => ToggleRoleFormation(TroopRole.MountedSlinger, 2);
+        [DataSourceMethod] public void ExecuteToggleMountedSlingerRoleFormation4() => ToggleRoleFormation(TroopRole.MountedSlinger, 3);
+        [DataSourceMethod] public void ExecuteToggleMountedSlingerRoleFormation5() => ToggleRoleFormation(TroopRole.MountedSlinger, 4);
+        [DataSourceMethod] public void ExecuteToggleMountedSlingerRoleFormation6() => ToggleRoleFormation(TroopRole.MountedSlinger, 5);
+        [DataSourceMethod] public void ExecuteToggleMountedSlingerRoleFormation7() => ToggleRoleFormation(TroopRole.MountedSlinger, 6);
+        [DataSourceMethod] public void ExecuteToggleMountedSlingerRoleFormation8() => ToggleRoleFormation(TroopRole.MountedSlinger, 7);
         [DataSourceMethod] public void ExecuteCycleHorseArcherRoleSplit() => CycleRoleSplit(TroopRole.HorseArcher);
         [DataSourceMethod] public void ExecuteCycleMountedSkirmisherRoleSplit() => CycleRoleSplit(TroopRole.MountedSkirmisher);
         [DataSourceMethod] public void ExecuteToggleLightInfantryRoleFormation1() => ToggleRoleFormation(TroopRole.LightInfantry, 0);
@@ -549,7 +641,7 @@ namespace FormationManager.UI
             => GetDisplayedRoleSplitEnabled(role);
 
         private string GetRoleSplitLabel(TroopRole role)
-            => GetDisplayedRoleSplitEnabled(role) ? "Split" : "Default";
+            => GetDisplayedRoleSplitEnabled(role) ? L.Text("{=fm_party_split}Split") : L.Text("{=fm_party_default}Default");
 
         private void CycleRoleSplit(TroopRole role)
         {
@@ -739,6 +831,7 @@ namespace FormationManager.UI
             var character = ViewModel?.Character;
             if (character == null || !CanRestoreAdvancedFormationPlan) return;
 
+            CancelPendingSliderEdit();
             _selectedCustomFormationIndex = -1;
             if (CanRestoreSavedFormationPlan)
             {
@@ -763,6 +856,7 @@ namespace FormationManager.UI
             var character = ViewModel?.Character;
             if (character == null || !CanSaveAdvancedFormationPlan) return;
 
+            CancelPendingSliderEdit();
             if (_draft.IsClearRequested)
                 FormationAssignmentStore.ClearDeploymentPlan(character.StringId);
             else
@@ -805,18 +899,63 @@ namespace FormationManager.UI
         {
             if (_selectedCustomFormationIndex < 0) return;
             EnsureDraftInitialized();
-            if (!_draft.SetTarget(_selectedCustomFormationIndex, value, GetReadyTroopCount())) return;
-            MarkDraftChanged();
-            RefreshEditorValues();
+            int readyCount = GetReadyTroopCount();
+            var previous = GetSliderEditorState();
+            if (!_draft.SetTarget(_selectedCustomFormationIndex, value, readyCount)) return;
+            RefreshSliderEdit(previous, readyCount);
+            OnPropertyChanged(nameof(SelectedFormationTargetText));
         }
 
         private void SetSelectedWeight(int value)
         {
             if (_selectedCustomFormationIndex < 0) return;
             EnsureDraftInitialized();
+            var previous = GetSliderEditorState();
             if (!_draft.SetWeight(_selectedCustomFormationIndex, value)) return;
-            MarkDraftChanged();
-            RefreshEditorValues();
+            RefreshSliderEdit(previous, GetReadyTroopCount());
+            OnPropertyChanged(nameof(SelectedFormationWeightText));
+        }
+
+        private (bool Dirty, bool Clear, bool CanSave, bool CanRestore) GetSliderEditorState()
+            => (_draft.IsDirty, _draft.IsClearRequested, CanSaveAdvancedFormationPlan, CanRestoreAdvancedFormationPlan);
+
+        private void RefreshSliderEdit((bool Dirty, bool Clear, bool CanSave, bool CanRestore) previous, int readyCount)
+        {
+            if (_pendingSliderEdit != this) FlushPendingSliderEdit();
+            _pendingSliderEdit = this;
+            _lastSliderEditTick = Environment.TickCount;
+
+            if (!_draft.IsActive(_selectedCustomFormationIndex))
+            {
+                RefreshEditorValues();
+                return;
+            }
+
+            RefreshAllocationValues(readyCount, refreshFormationSlots: false);
+            if (previous.Dirty != _draft.IsDirty || previous.Clear != _draft.IsClearRequested)
+                OnPropertyChanged(nameof(AdvancedFormationEditorTitle));
+            if (previous.CanSave != CanSaveAdvancedFormationPlan)
+                OnPropertyChanged(nameof(CanSaveAdvancedFormationPlan));
+            if (previous.CanRestore != CanRestoreAdvancedFormationPlan)
+                OnPropertyChanged(nameof(CanRestoreAdvancedFormationPlan));
+        }
+
+        internal static void TickSliderEdit()
+        {
+            if (_pendingSliderEdit != null && unchecked(Environment.TickCount - _lastSliderEditTick) >= 150)
+                FlushPendingSliderEdit();
+        }
+
+        internal static void FlushPendingSliderEdit()
+        {
+            var editor = _pendingSliderEdit;
+            _pendingSliderEdit = null;
+            editor?.MarkDraftChanged();
+        }
+
+        private void CancelPendingSliderEdit()
+        {
+            if (_pendingSliderEdit == this) _pendingSliderEdit = null;
         }
 
         private int GetSelectedTargetMaximum()
@@ -880,12 +1019,6 @@ namespace FormationManager.UI
             RefreshEditorValues();
         }
 
-        private int[] GetEditorActiveFormationIndices()
-        {
-            EnsureDraftInitialized();
-            return Enumerable.Range(0, 8).Where(_draft.IsActive).ToArray();
-        }
-
         private void EnsureDraftInitialized()
         {
             if (_draft.IsInitialized)
@@ -913,6 +1046,14 @@ namespace FormationManager.UI
 
         private void MarkDraftChanged()
         {
+            CancelPendingSliderEdit();
+            bool autoApply = Settings.Instance?.AutosaveAdvancedFormationPlans ?? false;
+            if (autoApply && CanSaveAdvancedFormationPlan)
+            {
+                ExecuteSaveAdvancedFormationPlan();
+                return;
+            }
+
             if (ViewModel?.Character != null)
             {
                 TroopDeploymentPlan? pending = null;
@@ -924,20 +1065,16 @@ namespace FormationManager.UI
                 }
                 ProfileManager.StagePlan(ViewModel.Character.StringId, pending);
             }
-            if (Settings.Instance?.AutosaveAdvancedFormationPlans ?? false)
-            {
-                ExecuteSaveAdvancedFormationPlan();
-            }
-            else if (!_autosaveHintShown)
+            if (!autoApply && !_autosaveHintShown)
             {
                 _autosaveHintShown = true;
                 InformationManager.DisplayMessage(new InformationMessage(
-                    "[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Apply Troop and Role Plan Edits Automatically' to apply each edit immediately."));
+                    L.Text("{=fm_party_formation_manager_draft_edits_are_kept_for}[Formation Manager] Draft edits are kept for this campaign but are not applied yet. Use this editor's Save button, save the complete profile, or enable 'Apply Troop and Role Plan Edits Automatically' to apply each edit immediately.")));
             }
         }
 
         private static void ShowCustomPlanHint()
-            => InformationManager.DisplayMessage(new InformationMessage("[Formation Manager] Advanced formation allocation: expand this troop row to edit it or clear it."));
+            => InformationManager.DisplayMessage(new InformationMessage(L.Text("{=fm_party_formation_manager_advanced_formation_allocation_expand_this}[Formation Manager] Advanced formation allocation: expand this troop row to edit it or clear it.")));
 
         private static bool AdvancedPlansEnabled => Settings.Instance?.ShowAdvancedFormationEditor ?? true;
 
@@ -972,41 +1109,59 @@ namespace FormationManager.UI
 
         private void RefreshEditorValues()
         {
-            var character = ViewModel?.Character;
             EnsureDraftInitialized();
             OnPropertyChanged(nameof(HasAdvancedFormationPlan));
             OnPropertyChanged(nameof(CanClearAdvancedFormationPlan));
             OnPropertyChanged(nameof(CanRestoreAdvancedFormationPlan));
             OnPropertyChanged(nameof(CanSaveAdvancedFormationPlan));
             OnPropertyChanged(nameof(AdvancedFormationEditorTitle));
+            RefreshAllocationValues(GetReadyTroopCount(), refreshFormationSlots: true);
+            if (_selectedCustomFormationIndex >= 0 && !_editorFormationActive[_selectedCustomFormationIndex])
+                _selectedCustomFormationIndex = -1;
+            NotifyEditorSelectionChanged();
+        }
+
+        private void RefreshAllocationValues(int readyCount, bool refreshFormationSlots)
+        {
+            var character = ViewModel?.Character;
             var allocation = character == null
                 ? new System.Collections.Generic.Dictionary<int, int>()
                 : FormationAssignmentResolver.GetAllocatedCustomPlanCounts(
                     character,
-                    GetReadyTroopCount(),
+                    readyCount,
                     _draft.Targets,
                     _draft.Weights,
                     Settings.Instance);
 
-            int[] activeFormationIndices = GetEditorActiveFormationIndices();
             for (int i = 0; i < 8; i++)
             {
-                _editorFormationActive[i] = activeFormationIndices.Contains(i);
+                if (refreshFormationSlots)
+                {
+                    _editorFormationActive[i] = _draft.IsActive(i);
+                    OnPropertyChanged($"IsFormation{i + 1}Active");
+                    OnPropertyChanged($"Formation{i + 1}ButtonLabel");
+                }
+                if (!refreshFormationSlots && !_editorFormationActive[i]) continue;
                 int assigned = allocation.TryGetValue(i, out int count) ? count : 0;
                 int target = _draft.GetTarget(i);
                 int weight = _draft.GetWeight(i);
-                _targetTexts[i] = _editorFormationActive[i] ? $"Target {target}" : string.Empty;
-                _assignedTexts[i] = _editorFormationActive[i] ? $"Assigned {assigned}" : "+ Add formation";
-                _weightTexts[i] = _editorFormationActive[i] ? $"Weight {weight}" : string.Empty;
-                OnPropertyChanged($"IsFormation{i + 1}Active");
-                OnPropertyChanged($"Formation{i + 1}ButtonLabel");
-                OnPropertyChanged($"Formation{i + 1}TargetText");
-                OnPropertyChanged($"Formation{i + 1}AssignedText");
-                OnPropertyChanged($"Formation{i + 1}WeightText");
+                var previous = _displayedAllocations[i];
+                bool active = _editorFormationActive[i];
+                _displayedAllocations[i] = (target, assigned, weight);
+                if (refreshFormationSlots || target != previous.Target)
+                    UpdateAllocationText(ref _targetTexts[i], active ? L.Text("{=fm_party_target}Target {VALUE}", ("VALUE", target)) : string.Empty, $"Formation{i + 1}TargetText");
+                if (refreshFormationSlots || assigned != previous.Assigned)
+                    UpdateAllocationText(ref _assignedTexts[i], active ? L.Text("{=fm_party_assigned}Assigned {VALUE}", ("VALUE", assigned)) : L.Text("{=fm_party_add_formation}+ Add formation"), $"Formation{i + 1}AssignedText");
+                if (refreshFormationSlots || weight != previous.Weight)
+                    UpdateAllocationText(ref _weightTexts[i], active ? L.Text("{=fm_party_weight}Weight {VALUE}", ("VALUE", weight)) : string.Empty, $"Formation{i + 1}WeightText");
             }
-            if (_selectedCustomFormationIndex >= 0 && !_editorFormationActive[_selectedCustomFormationIndex])
-                _selectedCustomFormationIndex = -1;
-            NotifyEditorSelectionChanged();
+        }
+
+        private void UpdateAllocationText(ref string current, string next, string property)
+        {
+            if (current == next) return;
+            current = next;
+            OnPropertyChanged(property);
         }
 
         private void NotifyEditorSelectionChanged()
@@ -1057,7 +1212,10 @@ namespace FormationManager.UI
 
             _lastKnownSelected = isSelected;
             if (!isSelected)
+            {
+                if (_pendingSliderEdit == this) FlushPendingSliderEdit();
                 _selectedCustomFormationIndex = -1;
+            }
             OnPropertyChanged(nameof(IsFormationEditorVisible));
             OnPropertyChanged(nameof(IsFormationEditorSliderVisible));
             if (IsPlayerHeroRow)
@@ -1077,6 +1235,7 @@ namespace FormationManager.UI
 
         public override void OnFinalize()
         {
+            if (_pendingSliderEdit == this) FlushPendingSliderEdit();
             _profileDialog?.ExecuteCancel();
             ProfileManager.Changed -= RefreshHeroProfileToolbar;
             ProfileManager.Replaced -= OnProfileReplaced;

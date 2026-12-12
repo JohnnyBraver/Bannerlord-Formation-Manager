@@ -73,17 +73,21 @@ try {
                 $mcmRoles = foreach ($property in $settingsType.GetProperties()) {
                     $attributes = $property.GetCustomAttributesData()
                     $group = $attributes | Where-Object { $_.AttributeType.Name -eq 'SettingPropertyGroupAttribute' }
-                    if ($null -eq $group -or $group.ConstructorArguments[0].Value -notlike 'Deployment/Role Defaults/*') { continue }
+                    if ($null -eq $group -or ($group.ConstructorArguments[0].Value -replace '\{=fm_[^}]+\}', '') -notlike 'Deployment/Role Defaults/*') { continue }
                     $slider = $attributes | Where-Object { $_.AttributeType.Name -eq 'SettingPropertyIntegerAttribute' }
                     if ($null -eq $slider) { continue }
                     [pscustomobject]@{
-                        Label = $slider.ConstructorArguments[0].Value -replace ' Formation$', ''
+                        Label = $slider.ConstructorArguments[0].Value -replace '^\{=fm_[^}]+\}', '' -replace ' Formation$', ''
                         Group = ($group.NamedArguments | Where-Object MemberName -eq 'GroupOrder').TypedValue.Value
                         Order = ($slider.NamedArguments | Where-Object MemberName -eq 'Order').TypedValue.Value
                     }
                 }
                 $mcmLabels = ($mcmRoles | Sort-Object Group, Order).Label
-                $partyLabels = $toolbar.SelectNodes('Children/ListPanel/Children/Widget/Children/TextWidget[@Text]') | ForEach-Object Text
+                $partyType = $modAssembly.GetType($check.Type, $true)
+                $partyMixin = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($partyType)
+                $partyLabels = $toolbar.SelectNodes('Children/ListPanel/Children/Widget/Children/TextWidget[@Text]') | ForEach-Object {
+                    $partyType.GetProperty($_.Text.Substring(1)).GetValue($partyMixin)
+                }
                 if ($partyLabels.Count -eq 0 -or ($partyLabels -join '|') -ne ($mcmLabels -join '|')) {
                     throw "Party roles must match MCM labels and order. Party: $($partyLabels -join ', '). MCM: $($mcmLabels -join ', ')."
                 }
@@ -144,7 +148,11 @@ try {
         if (-not $filter.Invoke($null,[object[]]@($true))) { throw 'Party shortcut did not resume after modal close.' }
     } finally { $block.SetValue($null,$false) }
     $classifier = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[1] 'TroopClassifier.dll'))
+    if ($classifier.GetName().Version -lt [version]'0.4.0.0') { throw 'Troop Classifier 0.4.0 or newer is required.' }
     if (-not [Enum]::IsDefined($classifier.GetType('TroopClassifier.TroopRole', $true), 'Lancer')) { throw 'Missing Lancer role in the classifier build.' }
+    foreach ($role in @('Slinger', 'MountedCrossbowman', 'MountedSlinger')) {
+        if (-not [Enum]::IsDefined($classifier.GetType('TroopClassifier.TroopRole', $true), $role)) { throw "Missing $role role in the classifier build." }
+    }
     if (-not $classifier.GetType('TroopClassifier.TroopRoleClassifier',$true).GetMethod('ClassifyAll')) { throw 'Missing classifier equipment-variant API.' }
     Write-Output "Profile UI contract validated: $boundMembers compiled property/command bindings, both native insertion targets, shared dialog, and classifier API."
     if ($ExerciseWorkflow) {
@@ -168,6 +176,22 @@ try {
         if ($battleConfiguration.Rules.Values.ContainsKey('ArcherFormation')) { throw 'Battle profile must use install-wide formation rules.' }
         $settings = [Activator]::CreateInstance($modAssembly.GetType('FormationManager.Settings',$true))
         if (-not $settings.UseTroopRoleDefaultsForMountChanges) { throw 'New MCM settings must use role defaults for mount changes.' }
+        $classifierRole = $classifier.GetType('TroopClassifier.TroopRole', $true)
+        $roleCatalog = $modAssembly.GetType('FormationManager.Data.TroopRoleCatalog', $true)
+        $configuredFormation = $roleCatalog.GetMethod('GetConfiguredFormation')
+        $settings.FootArcherFormation = 5
+        $settings.HorseArcherRoleFormation = 7
+        foreach ($entry in @(@('Slinger', 1, 6), @('MountedCrossbowman', 4, 8), @('MountedSlinger', 4, 3))) {
+            $role = [Enum]::Parse($classifierRole, $entry[0])
+            $property = $settings.GetType().GetProperty($entry[0] + 'Formation')
+            $slider = $property.GetCustomAttributesData() | Where-Object { $_.AttributeType.Name -eq 'SettingPropertyIntegerAttribute' }
+            if ($slider.ConstructorArguments[1].Value -ne 1 -or $slider.ConstructorArguments[2].Value -ne 8) {
+                throw "The $role slider must offer formations 1 through 8."
+            }
+            if ($configuredFormation.Invoke($null, @($role, $settings)) -ne $entry[1]) { throw "Incorrect default for $role." }
+            $settings.($entry[0] + 'Formation') = $entry[2]
+            if ($configuredFormation.Invoke($null, @($role, $settings)) -ne $entry[2]) { throw "The $role formation setting was not applied." }
+        }
         $mcmAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[6] 'MCMv5.dll'))
         $discovererType = $mcmAssembly.GetType('MCM.Implementation.AttributeSettingsPropertyDiscoverer', $true)
         $discoverer = [Activator]::CreateInstance($discovererType, $true)
@@ -183,15 +207,15 @@ try {
         $orderPatch = $modAssembly.GetType('FormationManager.Patches.McmGroupOrderPatch', $true)
         [void]$orderPatch.GetMethod('Postfix', $flags).Invoke($null, $orderArgs)
         $groups = $orderArgs[1]
-        if (($groups.GroupNameRaw -join '|') -ne 'General|Deployment|Mid-Battle Reassignment|Formation Plan Editor|Profiles') {
+        if ((($groups.GroupNameRaw -replace '\{=fm_[^}]+\}', '') -join '|') -ne 'General|Deployment|Mid-Battle Reassignment|Formation Plan Editor|Profiles') {
             throw "Unexpected MCM top-level order: $($groups.GroupNameRaw -join ', ')."
         }
         # MCM's SubGroups getter localizes names before it sorts. The headless fixture has no localization provider.
         $childrenField = $groups[1].GetType().GetField('subGroups', $flags)
         $deploymentGroups = $childrenField.GetValue($groups[1]) | Sort-Object Order
         $reassignmentGroups = $childrenField.GetValue($groups[2]) | Sort-Object Order
-        if ((($deploymentGroups.GroupNameRaw -replace '^Deployment/', '') -join '|') -ne 'Role Defaults|Basic Formation Defaults' -or
-            (($reassignmentGroups.GroupNameRaw -replace '^Mid-Battle Reassignment/', '') -join '|') -ne 'Mount Changes|Out of Ammo') {
+        if ((($deploymentGroups.GroupNameRaw -replace '\{=fm_[^}]+\}', '' -replace '^Deployment/', '') -join '|') -ne 'Role Defaults|Basic Formation Defaults' -or
+            (($reassignmentGroups.GroupNameRaw -replace '\{=fm_[^}]+\}', '' -replace '^Mid-Battle Reassignment/', '') -join '|') -ne 'Mount Changes|Out of Ammo') {
             throw 'MCM subsections must follow the intended order.'
         }
         if ($settings.Id -ne 'FormationManager_v0_6' -or -not $settings.MountChangeReassignmentEnabled -or

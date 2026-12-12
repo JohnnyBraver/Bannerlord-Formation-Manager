@@ -1,6 +1,6 @@
 # Formation profiles
 
-Formation Manager 0.6 introduces named global profiles and requires an updated Troop Classifier 0.3 build or newer.
+Formation Manager 0.6 introduced named global profiles. Formation Manager 0.7.0 adds support for Troop Classifier 0.4.0.
 
 ## Party screen
 

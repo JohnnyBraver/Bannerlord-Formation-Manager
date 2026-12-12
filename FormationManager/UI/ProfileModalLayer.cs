@@ -72,6 +72,7 @@ namespace FormationManager.UI
         private static MethodBase TargetMethod() => AccessTools.Method(AccessTools.TypeByName("SandBox.GauntletUI.GauntletPartyScreen"), "OnFrameTick");
         private static void Prefix(object __instance)
         {
+            PartyCharacterVMMixin.TickSliderEdit();
             _blockThisFrame = ProfileDialogVM.Active?.IsOpen == true || SuppressNextFrame;
             SuppressNextFrame = false;
             if (!_blockThisFrame) return;

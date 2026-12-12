@@ -22,10 +22,13 @@ namespace FormationManager.Data
             TroopRole.Skirmisher,
             TroopRole.FootArcher,
             TroopRole.Crossbowman,
+            TroopRole.Slinger,
             TroopRole.MeleeCavalry,
             TroopRole.Lancer,
             TroopRole.MountedSkirmisher,
-            TroopRole.HorseArcher
+            TroopRole.HorseArcher,
+            TroopRole.MountedCrossbowman,
+            TroopRole.MountedSlinger
         };
 
         public static IEnumerable<TroopRole> All => AllRoles;
@@ -41,7 +44,10 @@ namespace FormationManager.Data
                 case TroopRole.Skirmisher: return settings.SkirmisherFormation;
                 case TroopRole.SpearInfantry: return settings.SpearInfantryFormation;
                 case TroopRole.FootArcher: return settings.FootArcherFormation;
+                case TroopRole.Slinger: return settings.SlingerFormation;
                 case TroopRole.Crossbowman: return settings.CrossbowmanFormation;
+                case TroopRole.MountedCrossbowman: return settings.MountedCrossbowmanFormation;
+                case TroopRole.MountedSlinger: return settings.MountedSlingerFormation;
                 case TroopRole.MeleeCavalry: return settings.MeleeCavalryRoleFormation;
                 case TroopRole.Lancer: return settings.LancerFormation;
                 case TroopRole.HorseArcher: return settings.HorseArcherRoleFormation;
@@ -58,6 +64,8 @@ namespace FormationManager.Data
                 case TroopRole.Crossbowman:
                     return DeploymentFormationClass.Ranged;
                 case TroopRole.HorseArcher:
+                case TroopRole.MountedCrossbowman:
+                case TroopRole.MountedSlinger:
                     return DeploymentFormationClass.HorseArcher;
                 case TroopRole.MeleeCavalry:
                 case TroopRole.Lancer:

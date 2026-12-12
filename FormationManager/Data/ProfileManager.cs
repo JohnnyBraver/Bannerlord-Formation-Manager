@@ -30,10 +30,23 @@ namespace FormationManager.Data
         public static ProfileConfiguration ActiveConfiguration => Battle?.Configuration ?? CampaignState?.Working ?? Fallback;
         public static bool HasCampaign => CampaignState != null;
         public static string ConfigDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Mount and Blade II Bannerlord", "Configs", "FormationManager");
-        public static string Caption => CampaignState == null ? "Profiles unavailable" :
-            (CampaignState.ProfileId == null && CampaignState.HasLocalEdits ? "Unnamed profile" : CampaignState.LoadedName) +
-            (CampaignState.HasLocalEdits ? " *" : string.Empty) +
-            (_repository!.HasUpdate(CampaignKey!) ? " · Updated profile available" : string.Empty);
+        public static string WorkingProfileName => CampaignState is { } state && state.HasWorkingEditsWithoutName
+            ? L.Unnamed : CampaignState?.ProfileId != null ? CampaignState.LoadedName : L.Blank;
+
+        public static string Caption
+        {
+            get
+            {
+                var state = CampaignState;
+                if (state == null) return L.Text("{=fm_profiles_unavailable}Profiles unavailable");
+                bool edited = state.HasLocalEdits;
+                string name = state.ProfileId != null ? state.LoadedName : edited ? L.Unnamed : L.Blank;
+                if (edited) name = L.Text("{=fm_profile_edited}{NAME} *", ("NAME", name));
+                return _repository!.HasUpdate(CampaignKey!)
+                    ? L.Text("{=fm_profile_update_available}{NAME} · Updated profile available", ("NAME", name))
+                    : name;
+            }
+        }
 
         public static FormationRuleSettings CaptureRules()
         {
@@ -63,7 +76,7 @@ namespace FormationManager.Data
                     var legacySettings = CaptureRules();
                     _repository = new ProfileRepository(ConfigDirectory);
                     var errors = _repository.ImportLegacy(legacySettings);
-                    if (errors.Count > 0) ReportError("Some legacy profiles could not be imported: " + string.Join("; ", errors));
+                    if (errors.Count > 0) ReportError(L.Text("{=fm_error_legacy_import}Some legacy profiles could not be imported."), details: string.Join("; ", errors));
                 }
                 string key = ReferenceEquals(_campaignObject, Campaign.Current) && CampaignKey != null
                     ? CampaignKey : _repository.ResolveCampaign(Campaign.Current.UniqueGameId, MBSaveLoad.ActiveSaveSlotName, _sessionKey);
@@ -78,7 +91,7 @@ namespace FormationManager.Data
             catch (Exception ex)
             {
                 if (_repository == null) _initializationFailed = true;
-                ReportError("Formation profiles could not be opened. Your stored profiles have not been replaced.", ex);
+                ReportError(L.Text("{=fm_error_formation_profiles_could_not_be_opened_your}Formation profiles could not be opened. Your stored profiles have not been replaced."), ex);
             }
         }
 
@@ -115,7 +128,7 @@ namespace FormationManager.Data
             {
                 // Keep edits and back off; don't repeat an error on every campaign tick.
                 _flushElapsed = -14.5f;
-                ReportError("Formation edits could not be written to disk. They remain available in this session; do not exit until saving succeeds.", ex);
+                ReportError(L.Text("{=fm_error_formation_edits_could_not_be_written_to}Formation edits could not be written to disk. They remain available in this session; do not exit until saving succeeds."), ex);
             }
         }
 
@@ -126,7 +139,7 @@ namespace FormationManager.Data
             {
                 if (_repository!.RefreshCleanCampaign(CampaignKey!)) { Replaced?.Invoke(); Changed?.Invoke(); }
             }
-            catch (Exception ex) { ReportError("The shared profile could not be updated. This campaign is still using its previous settings.", ex); }
+            catch (Exception ex) { ReportError(L.Text("{=fm_error_the_shared_profile_could_not_be_updated}The shared profile could not be updated. This campaign is still using its previous settings."), ex); }
         }
 
         public static void LoadProfile(string? id)
@@ -174,7 +187,7 @@ namespace FormationManager.Data
             _battleMission = mission;
             var configuration = CampaignState?.Working.Clone() ?? new ProfileConfiguration();
             configuration.Rules = CaptureRules();
-            _battle = new BattleProfileContext(configuration, CampaignState?.LoadedName ?? "Blank");
+            _battle = new BattleProfileContext(configuration, WorkingProfileName);
             return _battle;
         }
 
@@ -198,7 +211,7 @@ namespace FormationManager.Data
         {
             if (!success || !HasCampaign || string.IsNullOrWhiteSpace(slot)) return;
             try { _repository!.Commit(db => db.SaveSlotAliases[slot] = CampaignKey!); }
-            catch (Exception ex) { ReportError("Formation Manager could not link the new save slot to this campaign's profile settings.", ex); }
+            catch (Exception ex) { ReportError(L.Text("{=fm_error_formation_manager_could_not_link_the_new}Formation Manager could not link the new save slot to this campaign's profile settings."), ex); }
         }
 
         public static void EndCampaign()
@@ -210,12 +223,12 @@ namespace FormationManager.Data
             _sessionKey = "session:" + Guid.NewGuid().ToString("N");
         }
 
-        public static void ReportError(string text, Exception? error = null)
+        public static void ReportError(string text, Exception? error = null, string? details = null)
         {
-            Logger.Log("[Profiles] " + text + (error == null ? string.Empty : Environment.NewLine + error));
-            int detail = text.IndexOf(": ", StringComparison.Ordinal);
-            string playerText = detail >= 0 ? text.Substring(0, detail) + ". See the Formation Manager log for details." : text;
-            InformationManager.DisplayMessage(new InformationMessage("[Formation Manager] " + playerText, new Color(0.9f, 0.3f, 0.3f)));
+            Logger.Log("[Profiles] " + text + (details == null ? string.Empty : Environment.NewLine + details)
+                + (error == null ? string.Empty : Environment.NewLine + error));
+            string message = details == null ? text : L.Text("{=fm_error_see_log}{MESSAGE} See the Formation Manager log for details.", ("MESSAGE", text));
+            InformationManager.DisplayMessage(new InformationMessage("[Formation Manager] " + message, new Color(0.9f, 0.3f, 0.3f)));
         }
     }
 

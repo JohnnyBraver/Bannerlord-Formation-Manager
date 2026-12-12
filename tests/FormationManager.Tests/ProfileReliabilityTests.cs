@@ -9,6 +9,41 @@ public sealed class ProfileReliabilityTests : IDisposable
     private ProfileRepository Repository() => new(_directory);
     private static void Assign(CampaignProfileState state, int slot) => state.Working.Assignments["legionnaire"] = slot;
 
+    [Theory]
+    [InlineData("Slinger", "SlingerFormation", 0)]
+    [InlineData("MountedCrossbowman", "MountedCrossbowmanFormation", 3)]
+    [InlineData("MountedSlinger", "MountedSlingerFormation", 3)]
+    public void Profile_review_uses_each_ranged_roles_own_default(string role, string setting, int nativeSlot)
+    {
+        var configuration = new ProfileConfiguration();
+        configuration.Rules.Set("UsePartyManagerRoleDefaults", true);
+        configuration.Rules.Set("FootArcherFormation", 7);
+        configuration.Rules.Set("HorseArcherRoleFormation", 8);
+        var troop = new ProfileTroopCoverage { NativeFormation = nativeSlot, PossibleRoles = new[] { role } };
+
+        Assert.Equal(AssignmentRuleSource.NativeFallback, ProfileCoverage.Resolve(configuration, troop).Source);
+        configuration.Rules.Set(setting, 6);
+        Assert.Equal(AssignmentRuleSource.WeaponRoleSetting, ProfileCoverage.Resolve(configuration, troop).Source);
+    }
+
+    [Fact]
+    public void Working_profile_name_reflects_applied_edits_and_keeps_library_names()
+    {
+        var state = new CampaignProfileState();
+        Assert.False(state.HasWorkingEditsWithoutName);
+
+        state.PendingPlans["recruit"] = TroopDeploymentPlan.CreateEven(new[] { 1, 5 });
+        Assert.True(state.HasLocalEdits);
+        Assert.False(state.HasWorkingEditsWithoutName);
+
+        Assign(state, 2);
+        Assert.True(state.HasWorkingEditsWithoutName);
+
+        state.ProfileId = "saved-profile";
+        state.LoadedName = "My Formation";
+        Assert.False(state.HasWorkingEditsWithoutName);
+    }
+
     [Fact]
     public void Share_codes_import_assignments_without_campaign_options_or_overwriting_profiles()
     {

@@ -5,9 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
-    <Version>0.6.1</Version>
-    <AssemblyVersion>0.6.1</AssemblyVersion>
-    <FileVersion>0.6.1</FileVersion>
+    <Version>0.7.0</Version>
+    <AssemblyVersion>0.7.0</AssemblyVersion>
+    <FileVersion>0.7.0</FileVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <BannerlordGameBin Condition="'$(BannerlordGameBin)' == ''">E:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord\bin\Win64_Shipping_Client</BannerlordGameBin>
@@ -95,6 +95,9 @@
     <Content Include="GUI\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="ModuleData\Languages\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipBannerlordModuleCopy)' != 'true'">
@@ -108,5 +111,10 @@
     <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(ModBinFolder)" />
     <Copy SourceFiles="SubModule.xml" DestinationFolder="$(ModFolder)" />
     <Exec Command="xcopy /E /I /Y &quot;$(MSBuildProjectDirectory)\GUI&quot; &quot;$(ModGuiFolder)&quot;" />
+    <ItemGroup>
+      <ModuleLanguageFile Include="ModuleData\Languages\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModuleLanguageFile)"
+          DestinationFiles="@(ModuleLanguageFile->'$(ModFolder)\ModuleData\Languages\%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
 </Project>
