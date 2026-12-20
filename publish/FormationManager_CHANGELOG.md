@@ -1,5 +1,11 @@
 # Changelog - Formation Manager
 
+## [v0.7.1] - 2026-12-20
+
+### Fixed
+
+- Removed a redundant battle initialization override that could cause a crash when entering deployment in Naval Custom Battles. Bannerlord and its modules now select the deployment model directly.
+
 ## [v0.7.0] - 2026-12-12
 
 ### Added

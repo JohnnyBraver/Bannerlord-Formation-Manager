@@ -2,11 +2,9 @@ using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
-using TaleWorlds.MountAndBlade.ComponentInterfaces;
 using Bannerlord.UIExtenderEx;
 using FormationManager.Data;
 using FormationManager.Patches;
-using System.Linq;
 
 namespace FormationManager
 {
@@ -88,25 +86,6 @@ namespace FormationManager
             base.OnGameStart(game, gameStarter);
             if (game.GameType is Campaign && gameStarter is CampaignGameStarter campaignStarter)
                 campaignStarter.AddBehavior(new ProfileCampaignBehavior());
-
-            // Natively register our custom BattleInitializationModel decorator
-            try
-            {
-                var vanillaModel = gameStarter.Models.OfType<BattleInitializationModel>().FirstOrDefault();
-                if (vanillaModel != null)
-                {
-                    gameStarter.AddModel(new Models.FormationManagerBattleInitializationModel(vanillaModel));
-                    Logger.Log("[SubModule] Natively registered FormationManagerBattleInitializationModel successfully.");
-                }
-                else
-                {
-                    Logger.Log("[SubModule] Vanilla BattleInitializationModel not found to override.");
-                }
-            }
-            catch (System.Exception ex)
-            {
-                Logger.Log($"[SubModule] Failed to natively register battle initialization model: {ex}");
-            }
         }
 
         public override void OnGameLoaded(Game game, object initializerObject)
