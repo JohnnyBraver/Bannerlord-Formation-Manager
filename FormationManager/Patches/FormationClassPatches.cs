@@ -59,7 +59,7 @@ namespace FormationManager.Patches
             if (hasTroops)
             {
                 DeploymentFormationClass targetClass = GetCustomAssignmentClass(idx);
-                if (targetClass != DeploymentFormationClass.Unset)
+                if (targetClass != DeploymentFormationClass.Unset && IsSelectableClass(__instance, targetClass))
                 {
                     overriddenClass = targetClass;
                     mustExist = true; // Force card activation
@@ -67,6 +67,9 @@ namespace FormationManager.Patches
                 }
             }
         }
+
+        internal static bool IsSelectableClass(OrderOfBattleFormationItemVM item, DeploymentFormationClass formationClass)
+            => item.FormationClassSelector?.ItemList.Any(option => option.FormationClass == formationClass) == true;
 
         [HarmonyPostfix]
         private static void Postfix(OrderOfBattleFormationItemVM __instance, Formation formation)
@@ -401,7 +404,10 @@ namespace FormationManager.Patches
                     var targetClasses = intendedCardClasses[idx];
                     if (targetClasses.Length > 0)
                     {
-                        item.RefreshFormation(item.Formation, ToNativeCardClass(targetClasses), true);
+                        var cardClass = ToNativeCardClass(targetClasses);
+                        if (!RefreshFormationPatch.IsSelectableClass(item, cardClass))
+                            continue;
+                        item.RefreshFormation(item.Formation, cardClass, true);
                         if (item.Classes != null && item.Classes.Count > 0)
                         {
                             // The mixed card types must be created through

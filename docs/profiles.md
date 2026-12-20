@@ -24,7 +24,9 @@ Load previews separate blocking errors from inactive rules, unavailable troop de
 
 ## Deployment and reinforcements
 
-The OOB **Profiles** control applies assignments and splits to the current battle and its reinforcements only. The battle uses the install-wide formation rules from MCM. **Undo** restores the actual previous deployment, including troop membership and formation orders where the native API supports restoration.
+The OOB **Profiles** control is available in supported field battles and sieges. It applies assignments and splits to the current battle and its reinforcements only. Choose **Current campaign setup** to reapply the assignments and splits active in the Party screen, including changes you have applied there without saving a named profile. The battle uses the install-wide formation rules from MCM.
+
+**Undo profile** steps back through profile applications in this deployment. Each step restores the deployment captured immediately before that application, including manual troop placements and formation orders where the native API can restore them. Manual slider and order changes between profile applications have no individual undo steps.
 
 When Bannerlord gives the player native full general/OOB command, the mod can manage regular troops across the commanded army, regardless of clan. When the player is an army follower or sergeant, deployment, reinforcement routing, and mid-battle reassignment remain native. The mod never grants ownership or changes the player's command role. The previous allied-class opt-in settings are retired.
 

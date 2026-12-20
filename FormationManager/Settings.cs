@@ -67,7 +67,7 @@ namespace FormationManager
         [SettingPropertyBool(
             "{=fm_mcm_mod_enabled}Enable Formation Manager",
             RequireRestart = false,
-            HintText = "{=fm_mcm_mod_enabled_hint}Apply Formation Manager in supported field battles when you have full army command. Followers and sergeants use Bannerlord’s formation rules.",
+            HintText = "{=fm_mcm_mod_enabled_hint}Apply Formation Manager in supported field battles and sieges when you have full army command. Followers and sergeants use Bannerlord’s formation rules.",
             Order = 0)]
         [SettingPropertyGroup("{=fm_mcm_group_general}General", GroupOrder = 0)]
         public bool ModEnabled { get; set; } = true;

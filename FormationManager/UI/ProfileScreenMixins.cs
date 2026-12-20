@@ -38,7 +38,7 @@ namespace FormationManager.UI
             ProfileManager.Changed += Refresh;
         }
         [DataSourceProperty] public string ProfilesLabel => L.Text("{=fm_label_profiles}Profiles");
-        [DataSourceProperty] public string UndoLabel => L.Text("{=fm_label_undo}Undo");
+        [DataSourceProperty] public string UndoLabel => L.Text("{=fm_oob_undo_profile}Undo profile");
         [DataSourceProperty] public ProfileDialogVM FormationProfileDialog { get; }
         [DataSourceProperty] public bool IsFormationProfileToolbarVisible => Settings.Instance?.ModEnabled == true && MissionGuards.IsCurrentMissionSupported();
         [DataSourceProperty] public string FormationProfileCaption => !MissionGuards.HasFullPlayerCommand(Mission.Current)

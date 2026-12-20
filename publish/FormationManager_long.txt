@@ -30,7 +30,7 @@ Use [b]Save as[/b] above the role editor to name your setup. Open [b]Profiles[/b
 
 [b]In the Party screen[/b], loading a profile changes your campaign setup. The library is shared across campaigns and stored outside your game saves. Use [b]Copy share code[/b] and [b]Import code[/b] to exchange troop assignments and splits with other players. Mod Options stay local.
 
-[b]In Order of Battle[/b], open [b]Profiles[/b] to switch plans for this fight alone. If the terrain leaves too little room for two cavalry wings, try your narrow-pass setup. [b]Undo[/b] brings back the previous deployment and slider locks.
+[b]In Order of Battle[/b], open [b]Profiles[/b] to switch plans for this fight alone. If the terrain leaves too little room for two cavalry wings, try your narrow-pass setup. Choose [b]Current campaign setup[/b] to return to your campaign assignments. Use [b]Undo profile[/b] repeatedly to restore earlier deployments and slider locks one step at a time.
 
 [size=4][b]What happens after you press Ready?[/b][/size]
 
@@ -44,7 +44,7 @@ Toggle mount and ammo changes separately under [b]Mod Options → Mid-Battle Rea
 
 [size=4][b]Which battles are supported?[/b][/size]
 
-Formation Manager handles regular troops in [b]field battles where you have full command[/b], including allied soldiers in the army you lead. Sieges and battles you join as a follower or sergeant use Bannerlord’s normal deployment. You still place heroes and captains as usual.
+Formation Manager handles regular troops in [b]field battles and sieges where you have full command[/b], including allied soldiers in the army you lead. Battles you join as a follower or sergeant use Bannerlord’s normal deployment. You still place heroes and captains as usual.
 Joining an ongoing battle uses your active party settings.
 
 [size=4][b]Installation[/b][/size]

@@ -25,15 +25,15 @@ namespace FormationManager.Patches
 
         public override MissionBehaviorType BehaviorType => MissionBehaviorType.Other;
 
-        internal bool CompletedRegularBattleDeployment { get; private set; }
+        internal bool CompletedSupportedDeployment { get; private set; }
 
         public override void OnAfterDeploymentFinished()
         {
             base.OnAfterDeploymentFinished();
-            // Native field battles remove this handler immediately after this callback.
-            CompletedRegularBattleDeployment = MissionGuards.HasRegularBattleDeploymentHandler(Mission);
-            if (CompletedRegularBattleDeployment && MissionGuards.HasFullPlayerCommand(Mission))
-                Logger.Log("[BattleEvent] Regular deployment finished. Formation Manager will check reinforcements and mid-battle events.");
+            // Remember the deployment type before the native handler is removed.
+            CompletedSupportedDeployment = MissionGuards.HasSupportedDeploymentHandler(Mission);
+            if (CompletedSupportedDeployment && MissionGuards.HasFullPlayerCommand(Mission))
+                Logger.Log("[BattleEvent] Deployment finished. Formation Manager will check reinforcements and mid-battle events.");
         }
 
         public override void OnMissionTick(float dt)

@@ -53,6 +53,7 @@ namespace FormationManager.UI
         private Action? _afterSave;
         private string? _selectedId;
         private ProfileDatabase? _library;
+        private bool _selectedWorkingProfile;
         private string _selectedName = L.Blank;
         private string _name = string.Empty;
         private bool _isOpen;
@@ -123,9 +124,9 @@ namespace FormationManager.UI
 
         public void OpenLibrary() => ShowLibrary(null);
 
-        private void BackToLibrary() => ShowLibrary(_selectedId);
+        private void BackToLibrary() => ShowLibrary(_selectedId, _selectedWorkingProfile);
 
-        private void ShowLibrary(string? selectedId)
+        private void ShowLibrary(string? selectedId, bool selectWorkingProfile = false)
         {
             if (_oob != null && !MissionGuards.HasFullPlayerCommand(Mission.Current)) return;
             if (_oob == null && !ProfileManager.HasCampaign) { ProfileManager.ActivateCampaign(); if (!ProfileManager.HasCampaign) return; }
@@ -138,23 +139,30 @@ namespace FormationManager.UI
             }
             _afterSave = null;
             _selectedId = null; _selectedName = L.Blank;
+            _selectedWorkingProfile = false;
             Show(L.Text("{=fm_dialog_formation_profiles}Formation profiles"), L.Text("{=fm_dialog_select_a_profile_then_choose_review_to}Select a profile, then choose Review to see what it will apply."), L.Text("{=fm_dialog_review}Review"), Preview, isLibrary: true);
-            AddProfileRow(null, L.Blank, L.Text("{=fm_dialog_no_saved_assignments_or_splits}No saved assignments or splits"));
+            AddProfileRow(null, L.Blank, L.Text("{=fm_dialog_no_saved_assignments_or_splits}No saved assignments or splits")).ExecuteSelect();
+            if (_oob != null && Campaign.Current != null && ProfileManager.HasCampaign)
+            {
+                var working = AddProfileRow(null, L.Text("{=fm_oob_campaign_setup}Current campaign setup"),
+                    ProfileText.Summary(ProfileManager.GetWorkingProfile(), includeRules: false), workingProfile: true);
+                if (selectWorkingProfile) working.ExecuteSelect();
+            }
             foreach (var profile in _library.Profiles.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
             {
                 var row = AddProfileRow(profile.Id, profile.Name, ProfileText.Summary(profile.Configuration, includeRules: false));
                 if (profile.Id == selectedId) row.ExecuteSelect();
             }
-            Rows[0].IsSelected = _selectedId == null;
             Notify();
         }
 
-        private ProfileDialogRowVM AddProfileRow(string? id, string name, string detail)
+        private ProfileDialogRowVM AddProfileRow(string? id, string name, string detail, bool workingProfile = false)
         {
             ProfileDialogRowVM? row = null;
             row = new ProfileDialogRowVM(name, () =>
             {
                 _selectedId = id; _selectedName = name;
+                _selectedWorkingProfile = workingProfile;
                 foreach (var item in Rows) item.IsSelected = item == row;
                 OnPropertyChanged(nameof(CanManageSelectedProfile));
             }, detail: detail);
@@ -217,11 +225,13 @@ namespace FormationManager.UI
 
         private void Preview() => ShowProfilePreview(currentCampaign: false);
 
+        private ProfileConfiguration GetSelectedConfiguration()
+            => _selectedWorkingProfile ? ProfileManager.GetWorkingProfile() : ProfileManager.GetProfile(_selectedId, _library!);
+
         private void ShowProfilePreview(bool currentCampaign)
         {
-            var configuration = currentCampaign ? ProfileManager.CampaignState!.Working.Clone() : ProfileManager.GetProfile(_selectedId, _library!);
-            if (currentCampaign) configuration.Rules = ProfileManager.CaptureRules();
-            bool blank = !currentCampaign && _selectedId == null;
+            var configuration = currentCampaign ? ProfileManager.GetWorkingProfile() : GetSelectedConfiguration();
+            bool blank = !currentCampaign && !_selectedWorkingProfile && _selectedId == null;
             var roster = Roster(configuration).ToArray();
             var names = Campaign.Current == null ? roster.ToDictionary(t => t.TroopId, t => t.Name) : null;
             string? LookupName(string id) => names == null ? TroopName(id) : names.TryGetValue(id, out var name) ? name : null;
@@ -291,7 +301,7 @@ namespace FormationManager.UI
         private void Apply()
         {
             if (_oob == null) ProfileManager.LoadProfile(_selectedId);
-            else OobProfileSession.Apply(_oob, ProfileManager.GetProfile(_selectedId, _library!), _selectedName);
+            else OobProfileSession.Apply(_oob, GetSelectedConfiguration(), _selectedWorkingProfile ? ProfileManager.WorkingProfileName : _selectedName);
             ExecuteCancel();
         }
 

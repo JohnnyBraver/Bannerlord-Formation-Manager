@@ -8,7 +8,7 @@ namespace FormationManager.Patches
     {
         // Native role, not team side, clan membership, or AI delegation. Never grant command here.
         public static bool HasFullPlayerCommand(Mission? mission)
-            => IsSupportedRegularBattleMission(mission) && mission!.PlayerTeam.IsPlayerGeneral;
+            => IsSupportedBattleMission(mission) && mission!.PlayerTeam.IsPlayerGeneral;
 
         public static bool CanAttachMissionBehavior(Mission? mission)
         {
@@ -19,7 +19,7 @@ namespace FormationManager.Patches
                 && IsBattleOrDeploymentStartup(mission.Mode);
         }
 
-        public static bool IsSupportedRegularBattleMission(Mission? mission)
+        public static bool IsSupportedBattleMission(Mission? mission)
         {
             if (mission == null)
                 return false;
@@ -27,12 +27,12 @@ namespace FormationManager.Patches
             return mission.CombatType == Mission.MissionCombatType.Combat
                 && IsBattleOrDeployment(mission.Mode)
                 && mission.PlayerTeam != null
-                && HasSupportedRegularBattleBehavior(mission);
+                && HasSupportedBattleBehavior(mission);
         }
 
         public static bool IsCurrentMissionSupported()
         {
-            return IsSupportedRegularBattleMission(Mission.Current);
+            return IsSupportedBattleMission(Mission.Current);
         }
 
         /// <summary>
@@ -44,7 +44,7 @@ namespace FormationManager.Patches
         public static bool IsCurrentBattleMission()
         {
             var mission = Mission.Current;
-            return IsSupportedRegularBattleMission(mission)
+            return IsSupportedBattleMission(mission)
                 && mission!.Mode == MissionMode.Battle;
         }
 
@@ -61,20 +61,20 @@ namespace FormationManager.Patches
                 || mode == MissionMode.Battle;
         }
 
-        internal static bool HasRegularBattleDeploymentHandler(Mission mission)
+        internal static bool HasSupportedDeploymentHandler(Mission mission)
         {
-            // HasMissionBehavior<T> also matches derived handlers, including the siege handler.
             foreach (var behavior in mission.MissionBehaviors)
-                if (behavior.GetType() == typeof(BattleDeploymentHandler))
+                if (behavior.GetType() == typeof(BattleDeploymentHandler) ||
+                    behavior.GetType() == typeof(SiegeDeploymentHandler))
                     return true;
 
             return false;
         }
 
-        private static bool HasSupportedRegularBattleBehavior(Mission mission)
+        private static bool HasSupportedBattleBehavior(Mission mission)
         {
-            return HasRegularBattleDeploymentHandler(mission) ||
-                mission.GetMissionBehavior<MissionTroopReassignmentBehavior>()?.CompletedRegularBattleDeployment == true;
+            return HasSupportedDeploymentHandler(mission) ||
+                mission.GetMissionBehavior<MissionTroopReassignmentBehavior>()?.CompletedSupportedDeployment == true;
         }
     }
 }

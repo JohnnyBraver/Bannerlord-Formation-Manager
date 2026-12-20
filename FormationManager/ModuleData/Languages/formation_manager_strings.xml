@@ -106,6 +106,8 @@
     <string id="fm_label_spear_infantry" text="Spear infantry" />
     <string id="fm_label_toggle_formations_to_split_evenly" text="Toggle formations to split evenly" />
     <string id="fm_label_undo" text="Undo" />
+    <string id="fm_oob_undo_profile" text="Undo profile" />
+    <string id="fm_oob_campaign_setup" text="Current campaign setup" />
     <string id="fm_label_view_current_campaign" text="View current campaign" />
     <string id="fm_label_weight_share_of_surplus_troops" text="Weight (share of surplus troops)" />
     <string id="fm_mcm_archer_formation" text="Foot Ranged Formation" />
@@ -148,7 +150,7 @@
     <string id="fm_mcm_melee_cavalry_role_formation" text="Melee Cavalry Formation" />
     <string id="fm_mcm_melee_cavalry_role_formation_hint" text="Default slot for mounted melee troops." />
     <string id="fm_mcm_mod_enabled" text="Enable Formation Manager" />
-    <string id="fm_mcm_mod_enabled_hint" text="Apply Formation Manager in supported field battles when you have full army command. Followers and sergeants use Bannerlord’s formation rules." />
+    <string id="fm_mcm_mod_enabled_hint" text="Apply Formation Manager in supported field battles and sieges when you have full army command. Followers and sergeants use Bannerlord’s formation rules." />
     <string id="fm_mcm_mount_change_reassignment_enabled" text="Reassign Troops When Mounts Change" />
     <string id="fm_mcm_mount_change_reassignment_enabled_hint" text="Automatically move eligible troops after they mount or dismount. This stops for the rest of the battle if your character goes down. A player-issued Dismount order keeps troops in their formation while it is active. Switch to Basic Formation Defaults with the setting below." />
     <string id="fm_mcm_mounted_backline_formation" text="Mounted Backline Formation" />

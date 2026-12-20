@@ -12,12 +12,12 @@ namespace FormationManager.Patches
 {
     internal static class OobProfileSession
     {
-        private static DeploymentSnapshot? _undo;
+        private static readonly Stack<DeploymentSnapshot> UndoHistory = new();
         private static Mission? _roleMission;
         private static readonly Dictionary<Agent, (BasicCharacterObject Character, bool Mounted, bool Spawned, TroopRole Role)> RoleCache = new();
-        public static bool CanUndo => _undo != null && _undo.Mission == Mission.Current;
+        public static bool CanUndo => UndoHistory.Count > 0 && UndoHistory.Peek().Mission == Mission.Current;
 
-        public static void Clear() { _undo = null; _roleMission = null; RoleCache.Clear(); }
+        public static void Clear() { UndoHistory.Clear(); _roleMission = null; RoleCache.Clear(); }
 
         public static TroopRole RoleOf(Agent agent)
         {
@@ -96,7 +96,8 @@ namespace FormationManager.Patches
                 ProfileManager.SetBattle(Mission.Current, context);
                 before.ApplyPlan(viewModel);
                 RecordBaseline();
-                _undo = before;
+                if (!CanUndo) UndoHistory.Clear();
+                UndoHistory.Push(before);
             }
             catch
             {
@@ -109,9 +110,9 @@ namespace FormationManager.Patches
         {
             RequireDeploymentCommand();
             if (!CanUndo) return;
-            var previous = _undo!;
+            var previous = UndoHistory.Peek();
             previous.Restore(viewModel);
-            _undo = null;
+            UndoHistory.Pop();
         }
 
         private static void RequireDeploymentCommand()

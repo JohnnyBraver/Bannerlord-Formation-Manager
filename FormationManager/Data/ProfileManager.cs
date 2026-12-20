@@ -171,6 +171,13 @@ namespace FormationManager.Data
             return configuration;
         }
 
+        public static ProfileConfiguration GetWorkingProfile()
+        {
+            var configuration = CampaignState?.Working.Clone() ?? new ProfileConfiguration();
+            configuration.Rules = CaptureRules();
+            return configuration;
+        }
+
         public static void StagePlan(string troopId, TroopDeploymentPlan? plan)
         {
             if (CampaignState == null) return;
@@ -185,9 +192,7 @@ namespace FormationManager.Data
             if (_battleMission == mission && _battle != null) return _battle;
             RefreshForDeployment();
             _battleMission = mission;
-            var configuration = CampaignState?.Working.Clone() ?? new ProfileConfiguration();
-            configuration.Rules = CaptureRules();
-            _battle = new BattleProfileContext(configuration, WorkingProfileName);
+            _battle = new BattleProfileContext(GetWorkingProfile(), WorkingProfileName);
             return _battle;
         }
 
