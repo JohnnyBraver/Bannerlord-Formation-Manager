@@ -164,9 +164,9 @@ namespace FormationManager.Data
             Changed?.Invoke();
         }
 
-        public static ProfileConfiguration GetProfile(string? id)
+        public static ProfileConfiguration GetProfile(string? id, ProfileDatabase library)
         {
-            var configuration = id == null ? new ProfileConfiguration() : _repository!.Database.Profiles[id].Configuration.Clone();
+            var configuration = id == null ? new ProfileConfiguration() : library.Profiles[id].Configuration.Clone();
             configuration.Rules = CaptureRules();
             return configuration;
         }

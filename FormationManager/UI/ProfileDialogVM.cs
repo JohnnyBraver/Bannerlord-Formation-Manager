@@ -52,6 +52,7 @@ namespace FormationManager.UI
         private Action? _secondary;
         private Action? _afterSave;
         private string? _selectedId;
+        private ProfileDatabase? _library;
         private string _selectedName = L.Blank;
         private string _name = string.Empty;
         private bool _isOpen;
@@ -126,13 +127,20 @@ namespace FormationManager.UI
 
         private void ShowLibrary(string? selectedId)
         {
-            if (!ProfileManager.HasCampaign) { ProfileManager.ActivateCampaign(); if (!ProfileManager.HasCampaign) return; }
             if (_oob != null && !MissionGuards.HasFullPlayerCommand(Mission.Current)) return;
+            if (_oob == null && !ProfileManager.HasCampaign) { ProfileManager.ActivateCampaign(); if (!ProfileManager.HasCampaign) return; }
+            // Custom Battle can read shared profiles without activating a campaign.
+            _library = ProfileManager.GetStoredProfiles();
+            if (_library == null)
+            {
+                ProfileManager.ReportError(L.Text("{=fm_profiles_unavailable}Profiles unavailable"));
+                return;
+            }
             _afterSave = null;
             _selectedId = null; _selectedName = L.Blank;
             Show(L.Text("{=fm_dialog_formation_profiles}Formation profiles"), L.Text("{=fm_dialog_select_a_profile_then_choose_review_to}Select a profile, then choose Review to see what it will apply."), L.Text("{=fm_dialog_review}Review"), Preview, isLibrary: true);
             AddProfileRow(null, L.Blank, L.Text("{=fm_dialog_no_saved_assignments_or_splits}No saved assignments or splits"));
-            foreach (var profile in ProfileManager.Repository!.Database.Profiles.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
+            foreach (var profile in _library.Profiles.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
             {
                 var row = AddProfileRow(profile.Id, profile.Name, ProfileText.Summary(profile.Configuration, includeRules: false));
                 if (profile.Id == selectedId) row.ExecuteSelect();
@@ -211,11 +219,14 @@ namespace FormationManager.UI
 
         private void ShowProfilePreview(bool currentCampaign)
         {
-            var configuration = currentCampaign ? ProfileManager.CampaignState!.Working.Clone() : ProfileManager.GetProfile(_selectedId);
+            var configuration = currentCampaign ? ProfileManager.CampaignState!.Working.Clone() : ProfileManager.GetProfile(_selectedId, _library!);
             if (currentCampaign) configuration.Rules = ProfileManager.CaptureRules();
             bool blank = !currentCampaign && _selectedId == null;
-            var report = ProfileLoadReport.Create(configuration, Roster(configuration), id => MBObjectManager.Instance?.GetObject<CharacterObject>(id) != null,
-                id => MBObjectManager.Instance?.GetObject<CharacterObject>(id)?.Name.ToString(), includeBlankPlacement: blank);
+            var roster = Roster(configuration).ToArray();
+            var names = Campaign.Current == null ? roster.ToDictionary(t => t.TroopId, t => t.Name) : null;
+            string? LookupName(string id) => names == null ? TroopName(id) : names.TryGetValue(id, out var name) ? name : null;
+            var report = ProfileLoadReport.Create(configuration, roster, id => LookupName(id) != null,
+                LookupName, includeBlankPlacement: blank);
             var rows = new List<ProfileDialogRowVM>
             {
                 new(L.Text("{=fm_dialog_overview}Overview"), kind: ProfileDialogRowKind.Heading),
@@ -224,7 +235,7 @@ namespace FormationManager.UI
             if (!currentCampaign && _selectedName.StartsWith("Imported ", StringComparison.Ordinal))
                 rows.Add(new ProfileDialogRowVM(ProfileText.ImportedDescription, kind: ProfileDialogRowKind.Note));
 
-            var savedRules = ProfileDiff.Describe(new ProfileConfiguration(), configuration, includeRules: false, troopName: TroopName, showResultOnly: true);
+            var savedRules = ProfileDiff.Describe(new ProfileConfiguration(), configuration, includeRules: false, troopName: LookupName, showResultOnly: true);
             foreach (ProfileReportCategory category in Enum.GetValues(typeof(ProfileReportCategory)))
             {
                 if (category == ProfileReportCategory.DefaultPlacement && savedRules.Count > 0)
@@ -280,7 +291,7 @@ namespace FormationManager.UI
         private void Apply()
         {
             if (_oob == null) ProfileManager.LoadProfile(_selectedId);
-            else OobProfileSession.Apply(_oob, _selectedId, _selectedName);
+            else OobProfileSession.Apply(_oob, ProfileManager.GetProfile(_selectedId, _library!), _selectedName);
             ExecuteCancel();
         }
 

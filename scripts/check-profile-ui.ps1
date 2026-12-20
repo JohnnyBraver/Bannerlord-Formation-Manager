@@ -172,7 +172,17 @@ try {
         $repository.Database.Profiles[$target].Configuration.Rules.Values['ArcherFormation'] = 7
         $repository.Database.Campaigns['ui'].UsesInstallWideRules = $false
         $repository.Database.Campaigns['ui'].Working.Rules.Values['ArcherFormation'] = 5
-        $battleConfiguration = $managerType.GetMethod('GetProfile',$flags).Invoke($null,[object[]]@($target))
+        $getProfile = $managerType.GetMethod('GetProfile',$flags)
+        $library = $repository.Database.psobject.BaseObject
+        $managerType.GetProperty('CampaignKey',$flags).GetSetMethod($true).Invoke($null,[object[]]@($null))
+        $managerType.GetField('_repository',$flags).SetValue($null,$null)
+        $battleConfiguration = $getProfile.Invoke($null,[object[]]@($target,$library))
+        $blank = $getProfile.Invoke($null,[object[]]@($null,$library))
+        if ($battleConfiguration.Assignments['fixture'] -ne 2 -or $blank.Assignments.Count) { throw 'Custom Battle profile or Blank failed.' }
+        $battleConfiguration.Assignments['fixture'] = 3
+        if ($library.Profiles[$target].Configuration.Assignments['fixture'] -ne 2) { throw 'Battle changes leaked into the saved profile.' }
+        $managerType.GetField('_repository',$flags).SetValue($null,$repository.psobject.BaseObject)
+        $managerType.GetProperty('CampaignKey',$flags).GetSetMethod($true).Invoke($null,[object[]]@('ui'))
         if ($battleConfiguration.Rules.Values.ContainsKey('ArcherFormation')) { throw 'Battle profile must use install-wide formation rules.' }
         $settings = [Activator]::CreateInstance($modAssembly.GetType('FormationManager.Settings',$true))
         if (-not $settings.UseTroopRoleDefaultsForMountChanges) { throw 'New MCM settings must use role defaults for mount changes.' }

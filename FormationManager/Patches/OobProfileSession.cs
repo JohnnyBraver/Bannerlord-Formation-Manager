@@ -86,11 +86,11 @@ namespace FormationManager.Patches
             }
         }
 
-        public static void Apply(OrderOfBattleVM viewModel, string? profileId, string name)
+        public static void Apply(OrderOfBattleVM viewModel, ProfileConfiguration configuration, string name)
         {
             RequireDeploymentCommand();
             var before = new DeploymentSnapshot(viewModel);
-            var context = new BattleProfileContext(ProfileManager.GetProfile(profileId), name);
+            var context = new BattleProfileContext(configuration, name);
             try
             {
                 ProfileManager.SetBattle(Mission.Current, context);

@@ -40,9 +40,10 @@ namespace FormationManager.UI
         [DataSourceProperty] public string ProfilesLabel => L.Text("{=fm_label_profiles}Profiles");
         [DataSourceProperty] public string UndoLabel => L.Text("{=fm_label_undo}Undo");
         [DataSourceProperty] public ProfileDialogVM FormationProfileDialog { get; }
+        [DataSourceProperty] public bool IsFormationProfileToolbarVisible => Settings.Instance?.ModEnabled == true && MissionGuards.IsCurrentMissionSupported();
         [DataSourceProperty] public string FormationProfileCaption => !MissionGuards.HasFullPlayerCommand(Mission.Current)
             ? L.Text("{=fm_oob_full_command}Profiles require full army command") : L.Text("{=fm_oob_caption}This battle: {PROFILE}", ("PROFILE", ProfileManager.Battle?.Name ?? ProfileManager.WorkingProfileName));
-        [DataSourceProperty] public bool AreFormationProfilesAvailable => ProfileManager.HasCampaign && Settings.Instance?.ModEnabled == true && Mission.Current?.Mode == MissionMode.Deployment && MissionGuards.HasFullPlayerCommand(Mission.Current);
+        [DataSourceProperty] public bool AreFormationProfilesAvailable => Settings.Instance?.ModEnabled == true && Mission.Current?.Mode == MissionMode.Deployment && MissionGuards.HasFullPlayerCommand(Mission.Current);
         [DataSourceProperty] public bool CanUndoFormationProfile => AreFormationProfilesAvailable && OobProfileSession.CanUndo;
         [DataSourceMethod] public void ExecuteFormationProfiles() => FormationProfileDialog.OpenLibrary();
         [DataSourceMethod] public void ExecuteUndoFormationProfile()
@@ -69,6 +70,7 @@ namespace FormationManager.UI
         }
         private void Refresh()
         {
+            OnPropertyChanged(nameof(IsFormationProfileToolbarVisible));
             OnPropertyChanged(nameof(FormationProfileCaption));
             OnPropertyChanged(nameof(AreFormationProfilesAvailable));
             OnPropertyChanged(nameof(CanUndoFormationProfile));

@@ -5,7 +5,6 @@ using HarmonyLib;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.MountAndBlade.ViewModelCollection.OrderOfBattle;
 using TroopClassifier;
 using FormationManager.Data;
@@ -97,7 +96,7 @@ namespace FormationManager.Patches
             if (!FormationAssignmentResolver.HasCustomDefaults(Settings.Instance))
                 return false;
 
-            var mainParty = MobileParty.MainParty;
+            var mainParty = Campaign.Current?.MainParty;
             if (mainParty?.MemberRoster == null)
                 return false;
 
@@ -126,7 +125,7 @@ namespace FormationManager.Patches
             if (!FormationAssignmentResolver.HasCustomDefaults(Settings.Instance))
                 return GetVanillaDefaultClass(formationIndex);
 
-            var mainParty = MobileParty.MainParty;
+            var mainParty = Campaign.Current?.MainParty;
             bool hasCustomTroops = false;
 
             if (mainParty?.MemberRoster != null)
@@ -344,7 +343,7 @@ namespace FormationManager.Patches
                 if (context.Configuration.HasPlacementRules) OobProfileSession.ApplyInitial(__instance);
                 else OobProfileSession.RecordBaseline();
             }
-            catch (Exception ex) { ProfileManager.ReportError(L.Text("{=fm_error_initial_profile}Could not apply the initial profile."), details: ex.Message); }
+            catch (Exception ex) { ProfileManager.ReportError(L.Text("{=fm_error_initial_profile}Could not apply the initial profile."), details: ex.ToString()); }
             finally { OrderOfBattleDefaultSession.Complete(); }
         }
 
@@ -446,6 +445,7 @@ namespace FormationManager.Patches
                 // Reapply the plan afterwards so the selected agents—not merely
                 // an equivalent number of their native class—remain in each slot.
                 OobPreviewAssignmentApplier.Apply(team, layout, settings, "after native class-pool distribution");
+                MoveStrandedCommander(__instance, team, layout);
 
                 // OnUnitDeployed may recreate a vanilla default card even when no
                 // managed agent belongs in that formation. Clear those cards after
@@ -471,12 +471,40 @@ namespace FormationManager.Patches
             }
         }
 
+        // The unassigned hero pool still has physical formation membership.
+        // Follow the commander's troop class when a profile empties that slot.
+        private static void MoveStrandedCommander(OrderOfBattleVM viewModel, Team team, OobFormationLayout layout)
+        {
+            var player = Mission.Current.MainAgent;
+            var source = player?.Formation;
+            if (player == null || source == null || source.Team != team || source.Index is < 0 or >= 8 ||
+                source.CountOfUnits != 1 || layout.GetFormationCount(source.Index) != 0 ||
+                !viewModel.UnassignedHeroes.Any(hero => hero.Agent == player &&
+                    !hero.IsLeadingAFormation && !hero.IsAssignedToAFormation))
+                return;
+
+            var physicalClass = RefreshFormationPatch.MapToDeploymentClass(player);
+            foreach (var card in viewModel.FormationsFirstHalf.Concat(viewModel.FormationsSecondHalf))
+            {
+                var target = card.Formation;
+                if (target == null || target.Team != team || target.CountOfUnits == 0 ||
+                    layout.GetFormationClassCount(target.Index, physicalClass) == 0)
+                    continue;
+
+                player.Formation = target;
+                Logger.Log($"[Deployment] Unassigned commander followed {physicalClass} from formation {source.Index + 1} to {target.Index + 1}.");
+                return;
+            }
+        }
+
         [HarmonyFinalizer]
         private static Exception? Finalizer(Exception? __exception)
         {
             // A fault in native OOB initialization must not leave the default-only
             // guard enabled for a later screen refresh in the same mission.
             OrderOfBattleDefaultSession.Complete();
+            if (__exception != null)
+                Logger.Log($"[Deployment] OrderOfBattleVM.Initialize failed: {__exception}");
             return __exception;
         }
 

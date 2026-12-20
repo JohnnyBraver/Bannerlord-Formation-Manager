@@ -2,9 +2,16 @@
 
 ## [v0.7.1] - 2026-12-20
 
+### Added
+
+- In Custom Battle, commanders of field armies can now apply saved profiles during deployment without changing campaign assignments. Choose **Blank** to clear profile assignments while keeping Mod Options defaults, or **Undo** to restore the previous deployment.
+
 ### Fixed
 
-- Removed a redundant battle initialization override that could cause a crash when entering deployment in Naval Custom Battles. Bannerlord and its modules now select the deployment model directly.
+- Removed a deployment override that could cause Naval Custom Battles to crash during setup. Bannerlord and NavalDLC now handle deployment model selection.
+- Fixed a crash during Custom Battle deployment when Formation Manager tried to read the player's campaign party.
+- Switching profiles could leave an unassigned commander alone in a formation with a 0/0 troop slider. The commander now joins a formation of the same troop class when one is available. Assigned captains and hero troops keep their existing assignments.
+- The profile toolbar now stays hidden in sieges, naval battles, and other unsupported missions. The full-command requirement message appears only in supported battles.
 
 ## [v0.7.0] - 2026-12-12
 
