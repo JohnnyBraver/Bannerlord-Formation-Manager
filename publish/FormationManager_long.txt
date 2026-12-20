@@ -1,18 +1,56 @@
-[size=4][b]Description[/b][/size]
-[color=#D4D4D8]Formation Manager applies your troop assignments and splits to regular field battles when Bannerlord gives you full army command.[/color]
+[size=5][b]Who goes in your shield wall?[/b][/size]
 
-[size=4][b]Features[/b][/size]
-[color=#D4D4D8]- Assign troop types to formations I–VIII, split them evenly, or set targets and weights for advanced troop plans.
-- Expand your hero in the Party screen to set role splits or save, load, and share profiles with clipboard codes.
-- Apply a profile for the current battle in Order of Battle. Undo restores the previous deployment. Reinforcements follow the active battle plan.
-- Configure equipment-based defaults and independent mount-change and out-of-ammo reassignment in MCM. Automatic mount and ammo moves stop if your character goes down.
-- The profile library is stored outside Bannerlord’s saves. Older per-character assignments can be imported as profiles. Version 0.6 starts with fresh MCM settings.[/color]
+Put your Sturgian Heavy Axemen in I and your Imperial Recruits in V. Now you can order the veterans to hold the line and bring the recruits in when the enemy is already committed. Next time you recruit another dozen, they’ll join V automatically.
+
+[b]Formation Manager[/b] lets you decide who fights together in Bannerlord’s eight formations. Set up your army in the [b]Party[/b] screen, then use the usual deployment controls to decide where each formation stands.
+
+[size=4][b]Start with one troop type[/b][/size]
+
+Click the gold button beside a troop in your Party roster to cycle through [b]I–VIII[/b]. Right-click to clear a simple assignment. The [b]—[/b] means the troop follows your role settings or defaults. An [b]A[/b] means there’s an advanced plan. Expand the row to see it.
+
+Want Vlandian Banner Knights on both flanks? Add a second formation to split them evenly. You can now order one wing to charge while the other protects your archers.
+
+[size=4][b]Split 20 recruits four ways[/b][/size]
+
+In the [b]Imperial Recruit[/b] screenshot, the plan sends [b]5 to I, 2 to II, 3 to III and 10 to IV[/b]. The [b]Assigned[/b] column previews the result as you move the sliders.
+
+[b]Target[/b] sets how many soldiers you want in each formation first. [b]Weight[/b] decides who gets the extras. Leave all weights at zero, as shown, and extra recruits follow the same proportions as the targets.
+
+Suppose you want every new recruit in IV. Give IV a weight of 1 and leave the others at zero. With 30 recruits available at deployment, the first three formations still get 5, 2 and 3. [b]IV now gets 20.[/b] Click [b]Save[/b] to apply the plan.
+
+[size=4][b]Split all your lancers between two wings[/b][/size]
+
+Expand [b]your own hero[/b] in the Party screen to find [b]Role formation plans[/b]. Choose [b]Split[/b] on the Lancer row, select III and VI, then click [b]Save roles[/b]. Lancers from different troop types will split evenly between those two formations. Want your trainee lancers together? Give them their own assignment. A troop’s specific plan takes priority over its role.
+
+Under [b]Mod Options → Deployment[/b], choose a default formation for each role. Separate shield infantry from shock troops, give pikemen their own orders, or keep mounted crossbowmen apart from horse archers. By default, each soldier’s actual battle equipment determines their role. You can also use one role per troop type.
+
+[size=4][b]Save a plan for open ground and another for narrow passes[/b][/size]
+
+Use [b]Save as[/b] above the role editor to name your setup. Open [b]Profiles[/b] to review a plan against your current roster before loading it. The preview shows which troops will use default placement.
+
+[b]In the Party screen[/b], loading a profile changes your campaign setup. The library is shared across campaigns and stored outside your game saves. Use [b]Copy share code[/b] and [b]Import code[/b] to exchange troop assignments and splits with other players. Mod Options stay local.
+
+[b]In Order of Battle[/b], open [b]Profiles[/b] to switch plans for this fight alone. If the terrain leaves too little room for two cavalry wings, try your narrow-pass setup. [b]Undo[/b] brings back the previous deployment and slider locks.
+
+[size=4][b]What happens after you press Ready?[/b][/size]
+
+[b]Reinforcements fill gaps.[/b] If casualties leave one formation four recruits short and another just one short, the next Imperial Recruit goes where the shortage is greatest. If you unlock the deployment sliders and redistribute troops yourself, matching reinforcements follow the new proportions for that battle.
+
+[b]Riders can change formations when they lose a horse or remount.[/b] Give a deliberate Dismount order and they’ll stay together while that order is active.
+
+[b]Archers with empty quivers can join a reserve.[/b] Choose separate backline formations for foot and mounted ranged troops. This also works for crossbows and slings. Running out of throwing weapons alone won’t trigger a move.
+
+Toggle mount and ammo changes separately under [b]Mod Options → Mid-Battle Reassignment[/b].
+
+[size=4][b]Which battles are supported?[/b][/size]
+
+Formation Manager handles regular troops in [b]field battles where you have full command[/b], including allied soldiers in the army you lead. Sieges and battles you join as a follower or sergeant use Bannerlord’s normal deployment. You still place heroes and captains as usual.
+Joining an ongoing battle uses your active party settings.
 
 [size=4][b]Installation[/b][/size]
-[color=#D4D4D8]Extract the archive so that the FormationManager folder is inside Bannerlord’s Modules folder. Install the dependencies and enable them with Formation Manager in the launcher.[/color]
 
-[size=4][b]Requirements[/b][/size]
-[color=#D4D4D8]- Harmony
-- UIExtenderEx
-- MCM (Mod Configuration Menu)
-- Troop Classifier v0.4.0 with Slinger, Mounted Slinger, Mounted Crossbowman, and Lancer support[/color]
+Install and enable [b]Harmony[/b], [b]UIExtenderEx[/b], [b]Mod Configuration Menu (MCM)[/b] and [b]Troop Classifier v0.4.0[/b]. Load all four before Formation Manager.
+
+Extract the archive into Bannerlord’s [b]Modules[/b] folder. Check that you have [b]Modules\FormationManager\SubModule.xml[/b], then enable Formation Manager in the launcher.
+
+[b]Upgrading from before 0.6?[/b] Look for your older per-character assignments in Profiles. Version 0.6 reset MCM settings. Check your defaults in Mod Options and look for [b]Formation rules from …[/b] presets to recover previous rules.
