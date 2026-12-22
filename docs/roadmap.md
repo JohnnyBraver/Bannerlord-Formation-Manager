@@ -2,6 +2,42 @@
 
 Named profiles and temporary OOB loading are implemented in the 0.6 code path; see [profiles.md](profiles.md). Profile cleanup/management, damage-type filters, shield-size filters, and the full manual OOB transfer editor remain deferred. Native command authority is required before any formation management can run.
 
+## Candidates for the siege update
+
+Use the same Order of Battle profile preview for campaign field battles,
+Custom Battles, and sieges. Show the assigned formation, deployed count,
+and known reserves for each troop type under the player's command.
+
+- Count deployed troops from active agents and use their actual equipment.
+- Show known reinforcements separately, including troops entirely in reserve.
+  Label predicted roles as estimates and classify each soldier when they spawn.
+- If the game cannot identify reserves by troop type, show the count as unknown.
+  Only mark a troop absent when the full participating roster confirms it.
+
+Test a profile with a troop type that first arrives in a reinforcement wave.
+Check the preview and the formation it joins in a field battle, a Custom Battle,
+and on both sides of a siege.
+
+Consider adding [damage-type filters](#per-agent-loadout-formation-rules) for
+cut, blunt, and pierce in the same update if Troop Classifier 0.5.0 exposes
+the planned stable API. The roster preview can ship independently.
+
+### Captains and hero troops when switching profiles
+
+Explore keeping explicitly assigned heroes with the troop type they served
+before the switch. If infantry moves from IV to I and cavalry takes IV, the
+infantry captain and attached hero troops should follow the infantry to I,
+keeping their respective roles. Undo should restore the original assignments.
+
+Use the previous formation's troop composition as the first clue. Test a
+companion carrying a two-handed axe, one stack of javelins, a shield, and a
+spear. Their equipment alone may suggest several roles. Check whether the
+previous assignment gives enough information before expanding the classifier.
+
+Decide what to do when the original formation was mixed, its troops split
+or disappear, or the destination already has a captain. Consider asking the
+player to resolve ambiguous cases. Leave unassigned heroes unassigned.
+
 ## Three levels of formation control
 
 Formation Manager should remain useful at three progressively more detailed
