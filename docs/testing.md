@@ -40,7 +40,7 @@ The UI check also rewrites the installed native Party screen's method instructio
 
 ## Inspect Bannerlord APIs
 
-Run these commands from the **Bannerlord-Mods workspace root**, one directory above this repository. The shared inspector is optional for standalone Formation Manager builds and tests.
+Run these commands from the workspace root, one directory above this repository. The [environment template](https://github.com/JohnnyBraver/Bannerlord-Dev-Environment) provides the scripts. The shared inspector is optional for standalone Formation Manager builds and tests.
 
 ```powershell
 .\scripts\inspect-bannerlord.ps1 -Type TaleWorlds.MountAndBlade.Mission -Member OnAgentDismount

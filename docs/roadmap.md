@@ -14,6 +14,9 @@ levels, without requiring every player to use the more complex ones:
 3. **Expert loadout rules:** optionally assign individual deployment agents
    according to their actual weapons and equipment rolls.
 
+The [Bannerlord Data Library design](bannerlord-data-library.md) describes how
+Formation Manager could obtain loadout facts and tactical roles for these rules.
+
 ## Formation banner assignments
 
 Allow a player to choose a banner for each formation independently of its
