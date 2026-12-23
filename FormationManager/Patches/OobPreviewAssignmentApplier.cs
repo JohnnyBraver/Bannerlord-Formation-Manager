@@ -31,7 +31,7 @@ namespace FormationManager.Patches
                 catch (Exception ex)
                 {
                     rejected++;
-                    Logger.Log($"[OobPreviewAssignmentApplier] Could not apply {stage} for {character.StringId}: {ex.GetType().Name}: {ex.Message}");
+                    Logger.Log($"[OobPreviewAssignmentApplier] Could not apply {stage} for {character.StringId}: {ex}");
                 }
             }
             if (rejected > 0) throw new InvalidOperationException($"Bannerlord rejected {rejected} troop assignments during {stage}.");

@@ -58,7 +58,7 @@ namespace FormationManager.Patches
                 return;
 
             var formation = team.GetFormation((FormationClass)assignedIndex);
-            if (formation == null || formation.Team != team)
+            if (formation == null || formation.Team != team || __result.Formation == formation)
                 return;
 
             try
@@ -69,7 +69,7 @@ namespace FormationManager.Patches
             }
             catch (System.Exception ex)
             {
-                Logger.Log($"[MissionAgentSpawnPatch] Could not move {character.StringId} to formation {assignedIndex + 1}: {ex.GetType().Name}: {ex.Message}");
+                Logger.Log($"[MissionAgentSpawnPatch] Could not move {character.StringId} to formation {assignedIndex + 1}: {ex}");
             }
         }
     }
