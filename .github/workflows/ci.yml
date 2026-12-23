@@ -1,43 +1,11 @@
-name: CI/CD Version Validation & Release Tagging
+name: Validate and tag Bannerlord modules
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
-  validate-release:
-    name: Validate Version Bump
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Run Version Check Script
-        shell: pwsh
-        run: |
-          ./scripts/check-version-bump.ps1 -BaseRef "${{ github.event.before }}"
-
-  publish-tags:
-    name: Auto Tag Release
-    needs: validate-release
-    runs-on: ubuntu-latest
+  release:
     permissions:
       contents: write
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Configure Git Bot User
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-      - name: Run Tag Release Script
-        shell: pwsh
-        run: |
-          ./scripts/tag-release.ps1 -Push -CompareTo "${{ github.event.before }}"
+    uses: JohnnyBraver/Bannerlord-Dev-Environment/.github/workflows/mod-release.yml@v1

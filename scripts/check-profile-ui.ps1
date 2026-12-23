@@ -1,17 +1,34 @@
 param([switch]$ExerciseWorkflow)
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-$gameRoot = 'E:\SteamLibrary\steamapps\common\Mount & Blade II Bannerlord'
-$gameBin = Join-Path $gameRoot 'bin\Win64_Shipping_Client'
+$gameBin = $env:BannerlordGameBin
+$modulesRoot = $env:BannerlordModulesRoot
+if ($env:BannerlordGameRoot) {
+    if (!$gameBin) { $gameBin = Join-Path $env:BannerlordGameRoot 'bin\Win64_Shipping_Client' }
+    if (!$modulesRoot) { $modulesRoot = Join-Path $env:BannerlordGameRoot 'Modules' }
+}
+$paths = $null
+$helper = Join-Path $repositoryRoot '..\scripts\Bannerlord.Workspace.ps1'
+if (Test-Path -LiteralPath $helper) {
+    . $helper
+    $paths = Get-BannerlordPaths
+    if ($paths.BannerlordGameBin) { $gameBin = $paths.BannerlordGameBin }
+    if ($paths.BannerlordModulesRoot) { $modulesRoot = $paths.BannerlordModulesRoot }
+}
+if (!$gameBin -or !$modulesRoot) { throw 'Configure the workspace or set BannerlordGameRoot.' }
+$formationBin = Join-Path $repositoryRoot 'FormationManager\bin\Release'
+$classifierBin = Join-Path (Split-Path -Parent $repositoryRoot) 'Bannerlord-Troop-Classifier\TroopClassifier\bin\Release'
+$sandboxBin = Join-Path $modulesRoot 'SandBox\bin\Win64_Shipping_Client'
+$mcm = Join-Path $modulesRoot 'Bannerlord.MBOptionScreen\bin\Win64_Shipping_Client\MCMv5.dll'
+$uiBin = Join-Path $modulesRoot 'Bannerlord.UIExtenderEx\bin\Win64_Shipping_Client'
+$harmonyBin = Join-Path $modulesRoot 'Bannerlord.Harmony\bin\Win64_Shipping_Client'
+if ($paths.MCMv5Path) { $mcm = $paths.MCMv5Path }
+if ($paths.UIExtenderExPath) { $uiBin = Split-Path -Parent $paths.UIExtenderExPath }
+if ($paths.HarmonyPath) { $harmonyBin = Split-Path -Parent $paths.HarmonyPath }
 $dependencyRoots = @(
-    (Join-Path $repositoryRoot 'FormationManager\bin\Release'),
-    (Join-Path (Split-Path -Parent $repositoryRoot) 'Bannerlord-Troop-Classifier\TroopClassifier\bin\Release'),
-    $gameBin,
-    (Join-Path $gameRoot 'Modules\Native\bin\Win64_Shipping_Client'),
-    (Join-Path $gameRoot 'Modules\SandBox\bin\Win64_Shipping_Client'),
-    (Join-Path $gameRoot 'Modules\Bannerlord.UIExtenderEx\bin\Win64_Shipping_Client'),
-    (Join-Path $gameRoot 'Modules\Bannerlord.MBOptionScreen\bin\Win64_Shipping_Client'),
-    (Join-Path $gameRoot 'Modules\Bannerlord.Harmony\bin\Win64_Shipping_Client')
+    $formationBin, $classifierBin, $gameBin,
+    (Join-Path $modulesRoot 'Native\bin\Win64_Shipping_Client'),
+    $sandboxBin, $uiBin, (Split-Path -Parent $mcm), $harmonyBin
 )
 $resolver = [ResolveEventHandler] {
     param($sender, $eventArgs)
@@ -24,12 +41,12 @@ $resolver = [ResolveEventHandler] {
 }
 [AppDomain]::CurrentDomain.add_AssemblyResolve($resolver)
 try {
-    $modAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[0] 'FormationManager.dll'))
+    $modAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $formationBin 'FormationManager.dll'))
     $dialogType = $modAssembly.GetType('FormationManager.UI.ProfileDialogVM', $true)
     $rowType = $modAssembly.GetType('FormationManager.UI.ProfileDialogRowVM', $true)
     $checks = @(
-        @{ Native='Modules\SandBox\GUI\Prefabs\Party\PartyTroopTuple.xml'; XPath="descendant::InventoryTupleExtensionControlsWidget[@Id='Extension']"; Extension='PartyTroopTupleRolePlanEditor.xml'; Type='FormationManager.UI.PartyCharacterVMMixin'; HeroRow=$true },
-        @{ Native='Modules\Native\GUI\Prefabs\OrderOfBattle\OrderOfBattle.xml'; XPath='descendant::OrderOfBattleScreenWidget/Children'; Extension='OobProfileToolbar.xml'; Type='FormationManager.UI.OobProfileMixin' }
+        @{ Native='SandBox\GUI\Prefabs\Party\PartyTroopTuple.xml'; XPath="descendant::InventoryTupleExtensionControlsWidget[@Id='Extension']"; Extension='PartyTroopTupleRolePlanEditor.xml'; Type='FormationManager.UI.PartyCharacterVMMixin'; HeroRow=$true },
+        @{ Native='Native\GUI\Prefabs\OrderOfBattle\OrderOfBattle.xml'; XPath='descendant::OrderOfBattleScreenWidget/Children'; Extension='OobProfileToolbar.xml'; Type='FormationManager.UI.OobProfileMixin' }
     )
     $boundMembers = 0
     function Assert-Bindings($document, $defaultType) {
@@ -48,7 +65,7 @@ try {
         }
     }
     foreach ($check in $checks) {
-        [xml]$native = Get-Content -LiteralPath (Join-Path $gameRoot $check.Native) -Raw
+        [xml]$native = Get-Content -LiteralPath (Join-Path $modulesRoot $check.Native) -Raw
         $targets = $native.SelectNodes($check.XPath)
         if ($targets.Count -ne 1) { throw "Profile insertion target must be unique: $($check.Native)" }
         [xml]$extension = Get-Content -LiteralPath (Join-Path $repositoryRoot ('FormationManager\GUI\PrefabExtensions\' + $check.Extension)) -Raw
@@ -99,7 +116,7 @@ try {
     }
     $oobMixin = $modAssembly.GetType('FormationManager.UI.OobProfileMixin', $true)
     $oobAttribute = $oobMixin.GetCustomAttributes($false) | Where-Object { $_.GetType().Name -eq 'ViewModelMixinAttribute' }
-    $sandboxVmAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[4] 'SandBox.ViewModelCollection.dll'))
+    $sandboxVmAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $sandboxBin 'SandBox.ViewModelCollection.dll'))
     $campaignOobVm = $sandboxVmAssembly.GetType('SandBox.ViewModelCollection.SPOrderOfBattleVM', $true)
     if (-not $oobAttribute.HandleDerived -or -not $oobMixin.BaseType.GetGenericArguments()[0].IsAssignableFrom($campaignOobVm)) {
         throw 'The OOB profile mixin must cover the derived campaign deployment view model.'
@@ -119,12 +136,12 @@ try {
     }
     $reviewPanel = $dialogXml.SelectSingleNode('//ScrollablePanel')
     if ($reviewPanel.VerticalScrollbar -ne '..\Scrollbar\Scrollbar' -or -not $reviewPanel.ParentNode.SelectSingleNode('Standard.VerticalScrollbar[@Id="Scrollbar"]')) { throw 'The review panel must reference the scrollbar prefab beside it and reach its inner ScrollbarWidget.' }
-    [xml]$scrollbarPrefab = Get-Content -LiteralPath (Join-Path $gameRoot 'Modules\Native\GUI\Prefabs\Standard\Standard.VerticalScrollbar.xml') -Raw
+    [xml]$scrollbarPrefab = Get-Content -LiteralPath (Join-Path $modulesRoot 'Native\GUI\Prefabs\Standard\Standard.VerticalScrollbar.xml') -Raw
     if (-not $scrollbarPrefab.SelectSingleNode('/Prefab/Window/Widget/Children/ScrollbarWidget[@Id="Scrollbar"]')) { throw 'The installed standard scrollbar prefab has no matching ScrollbarWidget.' }
     if ($reviewPanel.ClipRect -ne 'ClipRect' -or $reviewPanel.InnerPanel -ne 'ClipRect\RowsList' -or -not $reviewPanel.SelectSingleNode('Children/Widget[@Id="ClipRect" and @ClipContents="true"]/Children/NavigatableListPanel[@Id="RowsList" and @HeightSizePolicy="CoverChildren"]')) { throw 'The clipped review list must expand to the full height of its rows.' }
     if ($dialogXml.SelectNodes('//ButtonWidget[@IsVisible="@IsSelectable"]').Count -ne 1 -or $dialogXml.SelectNodes('//TextWidget[@IsVisible="@IsInformational"]').Count -ne 1) { throw 'Library selections and informational rows need distinct presentation.' }
     if (-not $modAssembly.GetType('FormationManager.UI.ProfileModalLayer')) { throw 'Missing modal input layer.' }
-    $nativePartyAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $gameRoot 'Modules\SandBox\bin\Win64_Shipping_Client\SandBox.GauntletUI.dll'))
+    $nativePartyAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $modulesRoot 'SandBox\bin\Win64_Shipping_Client\SandBox.GauntletUI.dll'))
     $shortcutType = $modAssembly.GetType('FormationManager.UI.ProfilePartyShortcutPatch',$true)
     $shortcutFlags = [Reflection.BindingFlags]'Public,NonPublic,Static,Instance'
     $target = $shortcutType.GetMethod('TargetMethod',$shortcutFlags).Invoke($null,$null)
@@ -147,7 +164,7 @@ try {
         $block.SetValue($null,$false)
         if (-not $filter.Invoke($null,[object[]]@($true))) { throw 'Party shortcut did not resume after modal close.' }
     } finally { $block.SetValue($null,$false) }
-    $classifier = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[1] 'TroopClassifier.dll'))
+    $classifier = [Reflection.Assembly]::LoadFrom((Join-Path $classifierBin 'TroopClassifier.dll'))
     if ($classifier.GetName().Version -lt [version]'0.4.0.0') { throw 'Troop Classifier 0.4.0 or newer is required.' }
     if (-not [Enum]::IsDefined($classifier.GetType('TroopClassifier.TroopRole', $true), 'Lancer')) { throw 'Missing Lancer role in the classifier build.' }
     foreach ($role in @('Slinger', 'MountedCrossbowman', 'MountedSlinger')) {
@@ -202,7 +219,7 @@ try {
             $settings.($entry[0] + 'Formation') = $entry[2]
             if ($configuredFormation.Invoke($null, @($role, $settings)) -ne $entry[2]) { throw "The $role formation setting was not applied." }
         }
-        $mcmAssembly = [Reflection.Assembly]::LoadFrom((Join-Path $dependencyRoots[6] 'MCMv5.dll'))
+        $mcmAssembly = [Reflection.Assembly]::LoadFrom($mcm)
         $discovererType = $mcmAssembly.GetType('MCM.Implementation.AttributeSettingsPropertyDiscoverer', $true)
         $discoverer = [Activator]::CreateInstance($discovererType, $true)
         $definitions = $discovererType.GetMethod('GetProperties').Invoke($discoverer, @($settings))

@@ -16,7 +16,7 @@ public sealed class FormationPlanReliabilityTests
         bool hasRoleAssignment,
         string expected)
     {
-        Assert.Equal(Enum.Parse<FormationAssignmentSource>(expected), FormationAssignmentPrecedence.Select(hasAdvancedPlan, hasPerTroopAssignment, hasRoleAssignment));
+        Assert.Equal((FormationAssignmentSource)Enum.Parse(typeof(FormationAssignmentSource), expected), FormationAssignmentPrecedence.Select(hasAdvancedPlan, hasPerTroopAssignment, hasRoleAssignment));
     }
 
     [Fact]

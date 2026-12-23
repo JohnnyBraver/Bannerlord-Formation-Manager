@@ -1,27 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <UseBannerlordCore>false</UseBannerlordCore>
+    <BannerlordGameReferences>TaleWorlds.Localization;TaleWorlds.Library;Newtonsoft.Json</BannerlordGameReferences>
   </PropertyGroup>
-
+  <Import Project="$(BannerlordBuildProps)" />
   <ItemGroup>
-    <Compile Include="..\..\FormationManager\L.cs" Link="L.cs" />
-    <Reference Include="TaleWorlds.Localization"><HintPath>E:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord\bin\Win64_Shipping_Client\TaleWorlds.Localization.dll</HintPath></Reference>
-    <Reference Include="TaleWorlds.Library"><HintPath>E:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord\bin\Win64_Shipping_Client\TaleWorlds.Library.dll</HintPath></Reference>
     <Using Include="Xunit" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
-    <PackageReference Include="xunit" Version="2.9.2" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-  </ItemGroup>
-
-  <ItemGroup>
+    <Compile Include="..\..\FormationManager\L.cs" Link="L.cs" />
     <Compile Include="..\..\FormationManager\Data\FormationAssignmentPrecedence.cs" Link="Data\FormationAssignmentPrecedence.cs" />
     <Compile Include="..\..\FormationManager\Data\FormationPlanAllocator.cs" Link="Data\FormationPlanAllocator.cs" />
     <Compile Include="..\..\FormationManager\Data\TroopDeploymentPlan.cs" Link="Data\TroopDeploymentPlan.cs" />
@@ -30,6 +18,5 @@
     <Compile Include="..\..\FormationManager\Data\ProfileLoadReport.cs" Link="Data\ProfileLoadReport.cs" />
     <Compile Include="..\..\FormationManager\Data\BattleProfileContext.cs" Link="Data\BattleProfileContext.cs" />
     <Compile Include="..\..\FormationManager\UI\AdvancedFormationPlanDraft.cs" Link="UI\AdvancedFormationPlanDraft.cs" />
-    <Reference Include="Newtonsoft.Json"><HintPath>E:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord\bin\Win64_Shipping_Client\Newtonsoft.Json.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

@@ -1,28 +1,38 @@
-# Testing and Inspection
+# Testing and inspection
 
-Use the repository wrappers instead of raw `dotnet` commands. They keep temporary files under `.tmp/dotnet-temp`, disable MSBuild node reuse, and avoid deploying into the live Bannerlord module folder unless explicitly requested.
-
-## Build
+From this checkout, the parent environment builds Troop Classifier and
+Formation Manager in Release. Restore runs by default. Pass `-NoRestore`
+for subsequent runs. Only the deployment command installs files. Preview
+the installation in PowerShell 7.3+ and omit `-WhatIf` to install both modules.
 
 ```powershell
-& .\scripts\build.ps1
+../scripts/build.ps1 -Repository .
+../scripts/test.ps1 -Repository .
+../scripts/deploy.ps1 -Repository . -WhatIf
 ```
 
-Deploy into the local Bannerlord `Modules\FormationManager` folder:
+For a standalone build, keep Bannerlord-Troop-Classifier beside this checkout.
+Set `$env:BannerlordGameRoot` to the installation directory, then run the following.
 
 ```powershell
-& .\scripts\build.ps1 -Deploy
+dotnet build FormationManager/FormationManager.csproj -c Release
+dotnet test tests/FormationManager.Tests/FormationManager.Tests.csproj -c Release
 ```
 
-Run with restore after package or project changes:
+## Release tooling
+
+From this repository in PowerShell 7.3+, run the shared
+[environment scripts](https://github.com/JohnnyBraver/Bannerlord-Dev-Environment#check-tag-and-package-a-module).
+Packaging builds the classifier dependency and Formation Manager without deploying.
 
 ```powershell
-& .\scripts\build.ps1 -Restore
+../scripts/check-version-bump.ps1 -Repository . -BaseRef origin/main
+../scripts/package.ps1 -Repository . -OutputDirectory ../.tmp/packages
 ```
 
 ## Profile tests and UI contracts
 
-Run the automated allocator and profile reliability suite with `& .\scripts\test.ps1` (add `-Restore` when dependencies are missing). The .NET test host requires local process communication; run outside a restrictive sandbox if it cannot connect.
+Run the automated allocator and profile reliability suite with `../scripts/test.ps1 -Repository .`. The .NET test host requires local process communication; run outside a restrictive sandbox if it cannot connect.
 
 After building, run `& .\scripts\check-profile-ui.ps1 -ExerciseWorkflow` to check compiled view-model bindings, the two native screen insertion targets, the shared dialog, and the classifier coverage API. It also exercises the real compiled dialog's dirty review, Cancel, Discard/load, Save as, overwrite warning, warning toggle, and Save/load continuation against isolated fixture storage under `.tmp`. Omit the switch for structural checks only. See [profiles.md](profiles.md) for behavior and the remaining in-game acceptance checklist.
 
@@ -30,12 +40,12 @@ The UI check also rewrites the installed native Party screen's method instructio
 
 ## Inspect Bannerlord APIs
 
-The inspector is a tiny compiled helper because direct PowerShell reflection can be blocked by constrained language mode.
+Run these commands from the **Bannerlord-Mods workspace root**, one directory above this repository. The shared inspector is optional for standalone Formation Manager builds and tests.
 
 ```powershell
-& .\scripts\inspect-bannerlord.ps1 -Type TaleWorlds.MountAndBlade.Mission -Member OnAgentDismount
-& .\scripts\inspect-bannerlord.ps1 -Type TaleWorlds.Core.FormationClass
-& .\scripts\inspect-bannerlord.ps1 -Type TaleWorlds.MountAndBlade.Formation -Member RidingOrder
+.\scripts\inspect-bannerlord.ps1 -Type TaleWorlds.MountAndBlade.Mission -Member OnAgentDismount
+.\scripts\inspect-bannerlord.ps1 -Type TaleWorlds.Core.FormationClass -List
+.\scripts\inspect-bannerlord.ps1 -Type TaleWorlds.MountAndBlade.Formation -Member RidingOrder
 ```
 
 Set `BANNERLORD_GAME_BIN` to point at another install if needed.
