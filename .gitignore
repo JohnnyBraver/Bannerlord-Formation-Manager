@@ -19,3 +19,5 @@ scratch/MSBuildTemp/
 scratch/NuGetScratch/
 scratch/Microsoft.NET.Workload_*.log
 scratch/*-*-*-*-*/
+
+/artifacts/

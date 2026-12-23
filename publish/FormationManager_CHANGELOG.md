@@ -1,5 +1,10 @@
 # Changelog - Formation Manager
 
+## [v0.7.2] - 2026-12-23
+
+- Native, SandBoxCore and Sandbox remain required without fixed game version pins. Other dependency minimums are unchanged.
+- This GitHub-only maintenance release uses the shared Bannerlord build and packaging tools. No gameplay changes are intended.
+
 ## [v0.7.1] - 2026-12-20
 
 ### Added
