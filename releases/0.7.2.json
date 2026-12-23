@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "FormationManager",
+  "version": "0.7.2",
+  "tag": "FormationManager-v0.7.2",
+  "commit": "cadbbf078025226c41bb369d48eb4821b51a416e",
+  "environmentCommit": "5553e12882929f4ce20f0ed6b49f055545121730",
+  "dotnetSdk": "8.0.403",
+  "nativeVersion": "v1.5.7",
+  "configuration": "Release",
+  "dependencyMode": "Development",
+  "dependencies": [
+    {
+      "id": "TroopClassifier",
+      "repository": "Bannerlord-Troop-Classifier",
+      "version": "v0.4.0",
+      "commit": "44edf5f125fdaf92992a3c73c6510d5294ceab42"
+    }
+  ],
+  "package": {
+    "name": "FormationManager-0.7.2.zip",
+    "sha256": "0D228D529B65FCEF48FC56E77AD05F2B878DCBC7F721255EAF358124FFD3E46B"
+  },
+  "metadataSha256": "53FD2662567D02669FFD2EB2E4F7F1AC96C761890410753654D2916DC9C4B2C1"
+}
