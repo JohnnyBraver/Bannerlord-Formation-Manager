@@ -39,14 +39,14 @@ troop template or Party Manager role.
 
 Possible filters include one-handed weapon with shield, one-handed weapon
 without shield, two-handed weapon, polearm, throwing weapon, foot bow,
-crossbow, melee cavalry, and horse archer. This would allow a mixed troop such
-as Battanian Peasants to split dynamically into one-handed and two-handed
-formations.
+crossbow, melee cavalry, and horse archer. This would allow mixed troop tiers
+whose variants carry different melee weapon classes to split dynamically into
+one-handed and two-handed formations.
 
 Weapon damage type should also be available as an expert filter: cut, blunt,
-and pierce. For example, Mamluke Palace Guards carrying axes could be separated
-from guards carrying maces, allowing the player to direct cut-damage troops
-toward lightly armoured targets and blunt-damage troops toward armoured elites.
+and pierce. Troops whose spawn variants mix cutting and blunt sidearms or
+primary weapons could be separated automatically so cut-damage units engage
+lightly armoured targets while blunt-damage units engage armoured troops.
 
 These rules must remain opt-in and separate from the standard troop-stack and
 role-based settings: equipment rolls belong to individual mission agents and
